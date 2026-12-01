@@ -25,3 +25,6 @@ config:
     - name: "💬 질문·토론 / Questions & discussion"
       url: https://github.com/pollux-o4/MemoIvy/discussions/categories/q-a
       about: {ko: "사용법·개발 관련 질문은 Discussions에서 해 주세요.", en: "Ask about usage or development in Discussions."}
+output:
+  issues: .github/ISSUE_TEMPLATE
+  discussions: .github/DISCUSSION_TEMPLATE

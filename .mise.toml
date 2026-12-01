@@ -105,5 +105,5 @@ if [ -z "$shared" ]; then
   shared="$(mktemp -d)"; trap 'rm -rf "$shared"' EXIT
   git clone -q --depth 1 https://github.com/pollux-o4/.github.git "$shared"
 fi
-python3 "$shared/issue-forms/build.py" --overlay .github/issue-forms.yml --out .github/ISSUE_TEMPLATE --discussion-out .github/DISCUSSION_TEMPLATE "$@"
+python3 "$shared/issue-forms/build.py" --overlay .github/issue-forms.yml "$@"
 """

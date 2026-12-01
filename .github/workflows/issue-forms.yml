@@ -22,4 +22,4 @@ jobs:
           repository: pollux-o4/.github
           path: .issue-forms-shared
       - run: pip install pyyaml==6.0.2
-      - run: python3 .issue-forms-shared/issue-forms/build.py --overlay .github/issue-forms.yml --out .github/ISSUE_TEMPLATE --discussion-out .github/DISCUSSION_TEMPLATE --check
+      - run: python3 .issue-forms-shared/issue-forms/build.py --overlay .github/issue-forms.yml --check
