@@ -1,0 +1,14 @@
+# 이슈 폼 오버레이: 공용 원본(pollux-o4/.github issue-forms/catalog.yml)에 MemoIvy 전용 질문만 더한다.
+# 수정 후 생성: mise run issue-forms  (.github/ISSUE_TEMPLATE/ 는 생성물)
+fields:
+  data-loss:
+    type: dropdown
+    label: 메모나 파일이 사라졌나요?
+    options: [아니요, 네 일부 사라졌어요, 네 전부 사라졌어요, 잘 모르겠어요]
+    required: true
+  what-happened:
+    placeholder: 예) 메모를 저장하고 다시 열었더니 내용이 비어 있었어요. (어떻게 하다가 생겼는지도 함께 적어 주세요)
+forms:
+  bug_report:
+    insert_after: {what-happened: [data-loss]}
+    remove: [steps]   # 질문 상한(5) 유지: 재현 경위는 what-happened 안내로 합친다

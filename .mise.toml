@@ -96,3 +96,7 @@ run = "python3 scripts/proto-serve.py"
 [tasks."readme:assets"]
 description = "README 그래픽(.github/readme) 다시 생성"
 run = "node scripts/readme-assets/build.mjs"
+
+[tasks.issue-forms]
+description = "이슈 폼 생성: 공용 원본(pollux-o4/.github) + .github/issue-forms.yml → .github/ISSUE_TEMPLATE (--check로 검사)"
+run = "python3 \"${ISSUE_FORMS_SHARED:-../pollux-o4-dotgithub}/issue-forms/build.py\" --overlay .github/issue-forms.yml --out .github/ISSUE_TEMPLATE"
