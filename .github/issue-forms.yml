@@ -9,7 +9,6 @@ fields:
       - {ko: "네, 일부 사라졌어요", en: "Yes, some"}
       - {ko: "네, 전부 사라졌어요", en: "Yes, all of them"}
       - {ko: "잘 모르겠어요", en: "Not sure"}
-    required: true
   what-happened:
     placeholder:
       ko: 예) 메모를 저장하고 다시 열었더니 내용이 비어 있었어요. (어떻게 하다가 생겼는지도 함께 적어 주세요)

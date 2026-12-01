@@ -4,7 +4,6 @@ description: It froze, didn't save, or behaved strangely
 title: '[Bug] '
 labels:
 - bug
-- triage
 body:
 - type: markdown
   attributes:
@@ -23,25 +22,21 @@ body:
 - type: dropdown
   id: data-loss
   attributes:
-    label: Did you lose any notes or files?
+    label: Did you lose any notes or files? (optional)
     options:
     - 'No'
     - Yes, some
     - Yes, all of them
     - Not sure
-  validations:
-    required: true
 - type: dropdown
   id: os
   attributes:
-    label: Your computer
+    label: Your computer (optional)
     options:
     - Windows
     - macOS
     - Linux
     - Not sure
-  validations:
-    required: true
 - type: textarea
   id: screenshots
   attributes:
