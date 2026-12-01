@@ -1,5 +1,5 @@
 name: issue-forms
-# 공용 원본이 바뀌면 주간 실행에서 재생성 누락을 잡는다.
+# 생성 폼이 공용 원본(pollux-o4/.github main) + 오버레이와 일치하는지 검사한다. 공용 원본 변경은 주간 실행에서 잡는다.
 on:
   push:
     paths: [".github/issue-forms.yml", ".github/ISSUE_TEMPLATE/**", ".github/DISCUSSION_TEMPLATE/**"]
@@ -14,12 +14,4 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/checkout@v5
-        with:
-          repository: pollux-o4/.github
-          path: .issue-forms-shared
-      - run: pip install pyyaml==6.0.2
-      - run: python3 .issue-forms-shared/issue-forms/build.py --overlay .github/issue-forms.yml --check
+    uses: pollux-o4/.github/.github/workflows/issue-forms-check.yml@main
