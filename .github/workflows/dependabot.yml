@@ -1,0 +1,39 @@
+name: dependabot
+# Dependabot PR 정리: minor·patch는 dev 필수 체크(ADR-0015) 통과 시 자동 squash 병합, major는 수동 검토.
+# 닫히거나 병합된 PR의 dependabot/* 브랜치는 지운다(저장소 자동 삭제는 dev 보호를 위해 끈다, ADR-0014).
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    if: github.event.action != 'closed' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v2
+      - if: steps.meta.outputs.update-type != 'version-update:semver-major'
+        run: gh pr merge --auto --squash "$PR"
+        env:
+          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  cleanup:
+    if: >-
+      github.event.action == 'closed'
+      && startsWith(github.head_ref, 'dependabot/')
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - run: gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" || echo "이미 삭제됨"
+        env:
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
