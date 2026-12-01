@@ -1,19 +1,27 @@
-# 이슈 폼 오버레이: 공용 원본(pollux-o4/.github issue-forms/catalog.yml)에 MemoIvy 전용 질문만 더한다.
-# 수정 후 생성: mise run issue-forms  (.github/ISSUE_TEMPLATE/ 는 생성물)
+# 이슈·토론 폼 오버레이: 공용 원본(pollux-o4/.github issue-forms/catalog.yml)에 MemoIvy 전용 내용만 더한다.
+# 문구는 {ko, en}. 수정 후 생성: mise run issue-forms  (ISSUE_TEMPLATE·DISCUSSION_TEMPLATE은 생성물)
 fields:
   data-loss:
     type: dropdown
-    label: 메모나 파일이 사라졌나요?
-    options: [아니요, 네 일부 사라졌어요, 네 전부 사라졌어요, 잘 모르겠어요]
+    label: {ko: "메모나 파일이 사라졌나요?", en: "Did you lose any notes or files?"}
+    options:
+      - {ko: "아니요", en: "No"}
+      - {ko: "네, 일부 사라졌어요", en: "Yes, some"}
+      - {ko: "네, 전부 사라졌어요", en: "Yes, all of them"}
+      - {ko: "잘 모르겠어요", en: "Not sure"}
     required: true
   what-happened:
-    placeholder: 예) 메모를 저장하고 다시 열었더니 내용이 비어 있었어요. (어떻게 하다가 생겼는지도 함께 적어 주세요)
+    placeholder:
+      ko: 예) 메모를 저장하고 다시 열었더니 내용이 비어 있었어요. (어떻게 하다가 생겼는지도 함께 적어 주세요)
+      en: e.g. I saved a note, reopened it, and it was empty. (Please include what you did before it happened.)
+  question:
+    placeholder: {ko: "예) 메모를 다른 컴퓨터로 옮기려면 어떻게 하나요?", en: "e.g. How do I move my notes to another computer?"}
 forms:
   bug_report:
     insert_after: {what-happened: [data-loss]}
     remove: [steps]   # 질문 상한(5) 유지: 재현 경위는 what-happened 안내로 합친다
 config:
   contact_links:
-    - name: 💬 질문·토론 (개발자)
-      url: https://github.com/pollux-o4/MemoIvy/discussions
-      about: 사용법·설계·기여 관련 질문과 토론은 Discussions에서 해 주세요.
+    - name: "💬 질문·토론 / Questions & discussion"
+      url: https://github.com/pollux-o4/MemoIvy/discussions/categories/q-a
+      about: {ko: "사용법·개발 관련 질문은 Discussions에서 해 주세요.", en: "Ask about usage or development in Discussions."}

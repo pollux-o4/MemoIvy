@@ -26,8 +26,8 @@ body:
     label: 메모나 파일이 사라졌나요?
     options:
     - 아니요
-    - 네 일부 사라졌어요
-    - 네 전부 사라졌어요
+    - 네, 일부 사라졌어요
+    - 네, 전부 사라졌어요
     - 잘 모르겠어요
   validations:
     required: true
