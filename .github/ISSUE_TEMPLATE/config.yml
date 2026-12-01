@@ -1,2 +1,6 @@
 # 생성 파일: 직접 고치지 말고 issue-forms 원본을 고친 뒤 build.py를 실행하세요.
 blank_issues_enabled: true
+contact_links:
+- name: 💬 질문·토론 (개발자)
+  url: https://github.com/pollux-o4/MemoIvy/discussions
+  about: 사용법·설계·기여 관련 질문과 토론은 Discussions에서 해 주세요.

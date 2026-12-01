@@ -12,3 +12,8 @@ forms:
   bug_report:
     insert_after: {what-happened: [data-loss]}
     remove: [steps]   # 질문 상한(5) 유지: 재현 경위는 what-happened 안내로 합친다
+config:
+  contact_links:
+    - name: 💬 질문·토론 (개발자)
+      url: https://github.com/pollux-o4/MemoIvy/discussions
+      about: 사용법·설계·기여 관련 질문과 토론은 Discussions에서 해 주세요.
