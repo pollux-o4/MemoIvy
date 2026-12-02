@@ -48,7 +48,7 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
 
   const accent = noteColor(note.color).accent;
   return <div className={`editor-screen note-${note.color}${alwaysOnTop ? ' is-pinned' : ''}`} style={{ '--note-accent': accent, '--markdown-code-tint': accent } as CSSProperties}>
-    <EditorToolbar note={note} store={store} onClose={onClose} raw={raw} onToggleRaw={() => setRaw(!raw)} onDelete={() => setDeleteConfirm(true)} onColor={changeColor}/>
+    <EditorToolbar note={note} pinned={alwaysOnTop} store={store} onClose={onClose} raw={raw} onToggleRaw={() => setRaw(!raw)} onDelete={() => setDeleteConfirm(true)} onColor={changeColor}/>
     <EditorContent onFile={(file, drop) => void addFile(file, draft.setError, drop)}>
       <MarkdownSurface
         value={draft.draft}

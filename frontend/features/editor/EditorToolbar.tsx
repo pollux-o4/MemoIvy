@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { MorphMenu } from '../../shared/menu/MorphMenu';
 import { useMenu } from '../../shared/menu/useMenu';
 import { Icon } from '../../shared/Icon';
-import { useWindowState } from '../../shared/useWindowFrame';
 import { WindowHeader } from '../../shared/WindowHeader';
 import type { Note } from '../../shared/engine_contract';
 import type { MemoStore } from '../../shared/useMemoivy';
 import { ColorPalette } from './ColorPalette';
 
-export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete, onColor }: {
+export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete, onColor, pinned }: {
   note: Note;
+  /** 창 항상 위 고정 상태. 구독은 Editor 한 곳에서만 한다. */
+  pinned: boolean;
   store: MemoStore;
   onClose: () => void;
   raw: boolean;
@@ -19,7 +20,6 @@ export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete
 }) {
   const [menu, setMenu] = useState(false);
   const { root, trigger } = useMenu(menu, () => setMenu(false));
-  const { alwaysOnTop: pinned } = useWindowState(store.bridge);
   const togglePin = () => store.bridge.windowAction('toggle-always-on-top');
   const actions = <div className="editor-tools menu-anchor" ref={root}>
     <MorphMenu tone="quiet" className="note-nav" label="이동" title="캔버스나 메모 목록으로 이동" trigger={() => <span className="morph-turn"><Icon name="compass"/></span>} choices={[
