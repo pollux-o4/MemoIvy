@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>항상 위 고정 — 16가지 표현</title>
+<style>
+:root { --bg:#f4f1ea; --ink:#2a2d27; --muted:#6c7065; }
+* { box-sizing:border-box; }
+body { margin:0; padding:40px 48px 80px; background:var(--bg); color:var(--ink); font:14px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif; }
+h1 { margin:0 0 4px; font-size:22px; letter-spacing:-.01em; }
+.lede { margin:0 0 36px; color:var(--muted); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:44px 36px; }
+figure { margin:0; }
+figcaption { margin-top:14px; font-size:13px; }
+figcaption b { display:block; font-size:14px; }
+figcaption span { color:var(--muted); }
+.stage { height:250px; display:grid; place-items:center; }
+
+/* 공통 메모 창 */
+.note { --c:#e3f1dc; --t:#2b3a2b; --m:#6e7f6a; position:relative; width:220px; height:200px; background:var(--c); color:var(--t); border-radius:14px; box-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(40,50,30,.10); }
+.note.yellow { --c:#fbefb4; --t:#3d3519; --m:#8a7c46; }
+.note.pink { --c:#fadbe1; --t:#43262c; --m:#8f6168; }
+.note.blue { --c:#dbe9f7; --t:#22313f; --m:#62768a; }
+.bar { position:relative; height:38px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 8px; }
+.side { display:flex; gap:2px; }
+.side.r { justify-content:flex-end; }
+.side i { width:22px; height:22px; display:grid; place-items:center; color:var(--m); font-style:normal; font-size:12px; }
+.title { position:relative; display:inline-flex; align-items:center; gap:4px; font-weight:650; font-size:12.5px; }
+.body { padding:6px 16px; font-size:11.5px; line-height:1.7; }
+.body p { margin:0; }
+.body .done { text-decoration:line-through; opacity:.5; }
+.pin { width:13px; height:13px; }
+
+/* 1 스캘럽 가장자리 */
+.v1 { border-radius:4px; box-shadow:none; isolation:isolate; background:transparent; }
+.v1::after { content:""; position:absolute; inset:0; z-index:-1; border-radius:4px; background:var(--c); }
+.v1::before { content:""; position:absolute; inset:-6px; z-index:-1; background:radial-gradient(circle,var(--c) 6px,transparent 6.6px) 0 0/12px 12px; filter:drop-shadow(0 6px 10px rgba(40,50,30,.14)); }
+
+/* 2 제목 아래 물결 밑줄 */
+.v2 .title::after { content:""; position:absolute; left:-4px; right:-4px; bottom:-7px; height:6px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 3 Q3 0 6 3 T12 3' fill='none' stroke='%232b3a2b' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") repeat-x; animation: wave 1.6s linear infinite; }
+@keyframes wave { to { background-position:12px 0; } }
+
+/* 3 마스킹 테이프 */
+.v3 { transform:rotate(-1.5deg); }
+.v3::before { content:""; position:absolute; top:-12px; left:50%; width:74px; height:24px; translate:-50% 0; rotate:3deg; background:repeating-linear-gradient(90deg,rgba(255,170,150,.75) 0 6px,rgba(255,190,170,.75) 6px 12px); clip-path:polygon(3% 0,97% 4%,100% 50%,96% 100%,2% 96%,0 50%); }
+
+/* 4 푸시핀 + 그림자 */
+.v4 { transform:rotate(1.2deg); }
+.v4::before { content:""; position:absolute; top:-9px; left:50%; width:18px; height:18px; translate:-50% 0; border-radius:50%; background:radial-gradient(circle at 35% 30%,#ff8a7a,#e0453a 60%,#a8281f); box-shadow:2px 4px 5px rgba(0,0,0,.25); z-index:2; }
+
+/* 5 박음질 테두리 */
+.v5::after { content:""; position:absolute; inset:5px; border:1.6px dashed color-mix(in srgb,var(--t) 35%,transparent); border-radius:10px; pointer-events:none; }
+
+/* 6 말랑 블롭 외곽 */
+.v6 { animation: blob 6s ease-in-out infinite; }
+@keyframes blob { 0%,100% { border-radius:22px 16px 24px 14px / 16px 22px 14px 24px; } 50% { border-radius:14px 24px 16px 22px / 24px 14px 22px 16px; } }
+
+/* 7 부드러운 후광 */
+.v7 { box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 70%,white),0 0 0 9px color-mix(in srgb,#7fbf6a 35%,transparent),0 10px 30px rgba(80,140,60,.25); }
+
+/* 8 둘레를 도는 물결 선 */
+.v8 svg.edge { position:absolute; inset:-7px; width:calc(100% + 14px); height:calc(100% + 14px); overflow:visible; pointer-events:none; }
+.v8 svg.edge rect { fill:none; stroke:#6fae5c; stroke-width:2; stroke-dasharray:2 7; stroke-linecap:round; animation: march 1.2s linear infinite; }
+@keyframes march { to { stroke-dashoffset:-18; } }
+
+/* 9 제목 젤리 알약 */
+.v9 .title { padding:4px 10px 4px 8px; border-radius:999px 999px 999px 999px / 60% 60% 80% 80%; background:color-mix(in srgb,var(--t) 9%,transparent); }
+
+/* 10 접힌 모서리 */
+.v10 { border-radius:14px 14px 4px 14px; }
+.v10::after { content:""; position:absolute; right:0; bottom:0; width:26px; height:26px; border-radius:0 0 4px 0; background:linear-gradient(135deg,color-mix(in srgb,var(--c) 70%,#000 6%) 50%,var(--bg) 50%); }
+
+/* 11 클립 */
+.v11 .clip { position:absolute; top:-14px; left:24px; width:16px; height:40px; border:2px solid #9aa3ad; border-radius:10px; z-index:2; }
+.v11 .clip::after { content:""; position:absolute; inset:5px 3px 8px; border:2px solid #9aa3ad; border-radius:8px; border-top:0; }
+
+/* 12 꽃 스티커 */
+.v12 .sticker { position:absolute; top:-14px; right:-12px; width:40px; height:40px; display:grid; place-items:center; color:#fff; background:#f0a63a; -webkit-mask: radial-gradient(circle at 50% 50%,#000 60%,transparent 61%), conic-gradient(#000 0 0); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 1l3.3 4.5 5.4-1.6.6 5.6 5.4 1.8-2.2 5.2 3.8 4.1-4.6 3.2.9 5.6-5.6.2-2.2 5.2-5-2.6-4.8 2.8-2.4-5.1-5.6-.1.7-5.6-4.6-3.2 3.7-4.2-2.3-5.2 5.4-1.7.6-5.6 5.3 1.5z'/%3E%3C/svg%3E") center/contain no-repeat; rotate:12deg; font-size:15px; animation: spin 14s linear infinite; }
+@keyframes spin { to { rotate:372deg; } }
+
+/* 13 겹친 종이 */
+.v13::before,.v13::after { content:""; position:absolute; inset:0; border-radius:14px; background:color-mix(in srgb,var(--c) 80%,#fff); z-index:-1; }
+.v13::before { transform:translate(6px,6px) rotate(2deg); }
+.v13::after { transform:translate(-5px,4px) rotate(-2.5deg); background:color-mix(in srgb,var(--c) 85%,#000 4%); }
+.v13 { isolation:auto; }
+
+/* 14 물결 머리띠 */
+.v14 { overflow:hidden; }
+.v14 .band { position:absolute; left:0; right:0; top:0; height:10px; background:#8cc275; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10'%3E%3Cpath d='M0 0h20v6q-5 4-10 0t-10 0z'/%3E%3C/svg%3E") repeat-x; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10'%3E%3Cpath d='M0 0h20v6q-5 4-10 0t-10 0z'/%3E%3C/svg%3E") repeat-x; animation: slide 3s linear infinite; }
+@keyframes slide { to { -webkit-mask-position:20px 0; mask-position:20px 0; } }
+
+/* 15 자석 */
+.v15 .magnet { position:absolute; top:-10px; left:50%; translate:-50% 0; width:30px; height:20px; border-radius:10px 10px 6px 6px; background:linear-gradient(#5b8def,#3c6fd6); box-shadow:0 3px 6px rgba(30,60,140,.3), inset 0 2px 0 rgba(255,255,255,.35); }
+
+/* 16 통통 튀는 핀 + 반짝 */
+.v16 .title .pin { color:#e0453a; animation: hop 2.4s cubic-bezier(.3,1.6,.5,1) infinite; transform-origin:50% 100%; }
+@keyframes hop { 0%,70%,100% { transform:translateY(0) rotate(0); } 78% { transform:translateY(-4px) rotate(-12deg); } 86% { transform:translateY(0) rotate(6deg); } }
+.v16 .title::before,.v16 .title::after { content:"✦"; position:absolute; font-size:8px; color:#f0a63a; opacity:0; animation: twinkle 2.4s ease-in-out infinite; }
+.v16 .title::before { left:-8px; top:-6px; }
+.v16 .title::after { right:-9px; top:-4px; animation-delay:.25s; }
+@keyframes twinkle { 72%,90% { opacity:1; transform:scale(1); } 0%,60%,100% { opacity:0; transform:scale(.4); } }
+
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation:none !important; } }
+</style>
+</head>
+<body>
+<h1>항상 위 고정 — 16가지 표현</h1>
+<p class="lede">상단은 모두 좌3·우3 대칭을 지킵니다. 고정 상태는 메모 가장자리·제목·종이 소품으로만 표현합니다.</p>
+<div class="grid" id="grid"></div>
+
+<template id="tpl">
+  <div class="bar">
+    <div class="side"><i>✕</i><i>–</i><i>▢</i></div>
+    <div class="title"><span>메모</span></div>
+    <div class="side r"><i>◎</i><i>◐</i><i>⋯</i></div>
+  </div>
+  <div class="body"><p>하나씩 완성하기</p><p class="done">☑ 아이디어 기록하기</p><p class="done">☑ 메모 사이 연결 만들기</p><p>☐ 다음 작업 시작하기</p></div>
+</template>
+
+<script>
+const PIN = '<svg class="pin" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.6 3.2l5.2 5.2-1.6.6-2.9 2.9-.3 2.8-1 1-6.8-6.8 1-1 2.8-.3 2.9-2.9z" fill="currentColor"/><path d="M7.6 12.4 3.5 16.5"/></svg>';
+const variants = [
+  ['v1','','스캘럽 가장자리','고정되면 테두리가 우표처럼 동글동글 물결짐', {}],
+  ['v2','yellow','물결 밑줄','제목 아래 잔물결이 천천히 흐름'],
+  ['v3','pink','마스킹 테이프','상단 중앙에 테이프, 종이가 살짝 기울어짐'],
+  ['v4','','빨간 압정','진짜 압정이 꽂히고 메모가 살짝 돌아감'],
+  ['v5','blue','박음질','안쪽 둥근 점선 스티치로 "꿰매 둔" 느낌'],
+  ['v6','yellow','말랑 블롭','모서리가 젤리처럼 천천히 숨 쉼'],
+  ['v7','','후광 링','메모 바깥에 부드러운 이중 링'],
+  ['v8','pink','행진하는 점선','둘레를 점선이 빙글빙글 돎'],
+  ['v9','blue','젤리 알약 제목','제목이 몽글한 알약 안에 담김', {pin:true}],
+  ['v10','yellow','접힌 모서리','오른쪽 아래가 살짝 접혀 붙어 있음'],
+  ['v11','','종이 클립','왼쪽 위에 클립이 물려 있음', {clip:true}],
+  ['v12','pink','꽃 스티커','오른쪽 위 모서리에 핀 스티커가 천천히 회전', {sticker:true}],
+  ['v13','blue','겹친 종이','뒤에 종이가 겹쳐 쌓인 무게감'],
+  ['v14','','물결 머리띠','상단 가장자리에 흐르는 물결 띠'],
+  ['v15','yellow','자석','냉장고 자석이 상단 중앙을 붙잡음', {magnet:true}],
+  ['v16','pink','통통 핀','제목 앞 핀이 가끔 통 튀고 반짝임', {pin:true}],
+];
+const tpl = document.getElementById('tpl');
+const grid = document.getElementById('grid');
+variants.forEach(([v,color,name,desc,opt={}],i) => {
+  const fig = document.createElement('figure');
+  const stage = document.createElement('div'); stage.className='stage';
+  const wrap = document.createElement('div'); if (opt.wrap) wrap.className = opt.wrap;
+  const note = document.createElement('div'); note.className = `note ${color} ${v}`;
+  note.append(tpl.content.cloneNode(true));
+  if (opt.pin) note.querySelector('.title').insertAdjacentHTML('afterbegin', PIN);
+  if (opt.clip) note.insertAdjacentHTML('beforeend','<div class="clip"></div>');
+  if (opt.sticker) note.insertAdjacentHTML('beforeend','<div class="sticker">📌</div>');
+  if (opt.magnet) note.insertAdjacentHTML('beforeend','<div class="magnet"></div>');
+  if (v==='v8') note.insertAdjacentHTML('beforeend','<svg class="edge"><rect x="1" y="1" width="232" height="212" rx="20"/></svg>');
+  if (v==='v14') note.insertAdjacentHTML('afterbegin','<div class="band"></div>');
+  wrap.append(note); stage.append(wrap); fig.append(stage);
+  fig.insertAdjacentHTML('beforeend', `<figcaption><b>${String(i+1).padStart(2,'0')} · ${name}</b><span>${desc}</span></figcaption>`);
+  grid.append(fig);
+});
+</script>
+</body>
+</html>

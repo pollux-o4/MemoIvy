@@ -40,6 +40,7 @@ import close from './assets/icons/window/close.svg?raw';
 import maximize from './assets/icons/window/maximize.svg?raw';
 import minimize from './assets/icons/window/minimize.svg?raw';
 import restore from './assets/icons/window/restore.svg?raw';
+import windowPin from './assets/icons/window/pin.svg?raw';
 
 const fallbackPaths = {
   search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
@@ -56,7 +57,7 @@ const svgFiles = {
   alignCenterY, alignBottom, distributeX, distributeY, canvasCheck, check: canvasCheck,
   canvasLink, link: canvasLink, signal, help, undo, redo, chevronRight, home, compass, pin,
   open, enter, arrow: enter, project, up, fit, zoomIn, zoomOut, close, maximize,
-  minimize, restore,
+  minimize, restore, windowPin,
 } as const;
 
 type SvgName = keyof typeof svgFiles;
