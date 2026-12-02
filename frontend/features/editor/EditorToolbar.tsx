@@ -22,7 +22,6 @@ export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete
   const { alwaysOnTop } = useWindowState(store.bridge);
   const togglePin = () => store.bridge.windowAction('toggle-always-on-top');
   const actions = <div className="editor-tools menu-anchor" ref={root}>
-    {alwaysOnTop && <button className="icon-button is-pinned" title="항상 위에 고정 해제" aria-label="항상 위에 고정 해제" aria-pressed={true} onClick={togglePin}><Icon name="pin"/></button>}
     <MorphMenu tone="quiet" className="note-nav" label="이동" title="캔버스나 메모 목록으로 이동" trigger={() => <span className="morph-turn"><Icon name="compass"/></span>} choices={[
       { key: 'canvas', icon: 'canvas', label: '캔버스', onSelect: () => void store.bridge.openWindow('canvas', note.id) },
       { key: 'library', icon: 'note', label: '메모 목록', onSelect: () => void store.bridge.openWindow('library') },
@@ -30,7 +29,7 @@ export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete
     <ColorPalette color={note.color} onChange={onColor}/>
     <button ref={trigger} className="icon-button" title="더보기" aria-label="더보기" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more"/></button>
     {menu && <div className="menu-popover menu-surface" role="menu" aria-label="메모 메뉴">
-      <button className={`menu-row${alwaysOnTop ? ' is-active' : ''}`} role="menuitemcheckbox" aria-checked={alwaysOnTop} onClick={() => { togglePin(); setMenu(false); }}><Icon name="pin" size={16}/><span>{alwaysOnTop ? '항상 위에 고정 해제' : '항상 위에 고정'}</span></button>
+      <button className="menu-row" role="menuitemcheckbox" aria-checked={alwaysOnTop} onClick={() => { togglePin(); setMenu(false); }}><Icon name="pin" size={16}/><span>항상 위에 고정</span>{alwaysOnTop && <Icon name="check" size={15}/>}</button>
       <button className="menu-row" role="menuitem" onClick={() => { onToggleRaw(); setMenu(false); }}>원문 {raw ? '숨기기' : '보기'} <kbd className="menu-hint">Ctrl ⇧ M</kbd></button>
       <button className="menu-row" role="menuitem" onClick={() => { void store.bridge.openWindow('files'); setMenu(false); }}>파일</button>
       <button className="menu-row destructive" role="menuitem" onClick={() => { setMenu(false); onDelete(); }}>삭제</button>
@@ -42,7 +41,7 @@ export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete
       className="editor-topbar"
       bridge={store.bridge}
       onClose={onClose}
-      title={<span className="editor-title">{note.canvas.project ? '프로젝트' : '메모'}</span>}
+      title={<span className="editor-title">{note.canvas.project ? '프로젝트' : '메모'}{alwaysOnTop && <button className="editor-pin-badge" title="항상 위에 고정 해제" aria-label="항상 위에 고정 해제" aria-pressed={true} onClick={togglePin}><Icon name="pin" size={12}/></button>}</span>}
       actions={actions}
     />;
 }

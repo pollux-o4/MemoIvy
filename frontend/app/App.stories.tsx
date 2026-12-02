@@ -66,7 +66,7 @@ export const EditorPinned: Story = {
       expect(canvas.getByRole('button', { name: '항상 위에 고정 해제' })).toHaveAttribute('aria-pressed', 'true');
     });
     await userEvent.click(canvas.getByRole('button', { name: '더보기' }));
-    expect(await canvas.findByRole('menuitemcheckbox', { name: '항상 위에 고정 해제' })).toHaveAttribute('aria-checked', 'true');
+    expect(await canvas.findByRole('menuitemcheckbox', { name: '항상 위에 고정' })).toHaveAttribute('aria-checked', 'true');
   },
 };
 export const Canvas: Story = { render: () => previewApp('canvas') };
