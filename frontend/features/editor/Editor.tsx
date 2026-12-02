@@ -10,6 +10,7 @@ import { EditorContent } from './EditorContent';
 import { EditorToolbar } from './EditorToolbar';
 import { MarkdownSurface } from '../../shared/markdown/surface/MarkdownSurface';
 import { useEditorAssets } from './useEditorAssets';
+import { useWindowState } from '../../shared/useWindowFrame';
 import { useNoteDraft } from './useNoteDraft';
 
 export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: string; onClose: () => void }) {
@@ -42,9 +43,11 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
   };
   const hasLinks = note && (note.canvas.next.length > 0 || store.notes.some((item) => item.canvas.next.includes(note.id)));
 
+  const { alwaysOnTop } = useWindowState(store.bridge);
   if (!note) return <div className="editor-screen"><div className="editor-topbar"><button className="icon-button" onClick={onClose}><Icon name="close"/></button><span>메모를 찾을 수 없습니다</span></div></div>;
 
-  return <div className={`editor-screen note-${note.color}`} style={{ '--markdown-code-tint': noteColor(note.color).accent } as CSSProperties}>
+  const accent = noteColor(note.color).accent;
+  return <div className={`editor-screen note-${note.color}${alwaysOnTop ? ' is-pinned' : ''}`} style={{ '--note-accent': accent, '--markdown-code-tint': accent } as CSSProperties}>
     <EditorToolbar note={note} store={store} onClose={onClose} raw={raw} onToggleRaw={() => setRaw(!raw)} onDelete={() => setDeleteConfirm(true)} onColor={changeColor}/>
     <EditorContent onFile={(file, drop) => void addFile(file, draft.setError, drop)}>
       <MarkdownSurface

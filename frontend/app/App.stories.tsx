@@ -63,7 +63,7 @@ export const EditorPinned: Story = {
     expect(pinItem).toHaveAttribute('aria-checked', 'false');
     await userEvent.click(pinItem);
     await waitFor(() => {
-      expect(canvas.getByRole('button', { name: '항상 위에 고정 해제' })).toHaveAttribute('aria-pressed', 'true');
+      expect(canvasElement.querySelector('.editor-screen')).toHaveClass('is-pinned');
     });
     await userEvent.click(canvas.getByRole('button', { name: '더보기' }));
     expect(await canvas.findByRole('menuitemcheckbox', { name: '항상 위에 고정' })).toHaveAttribute('aria-checked', 'true');

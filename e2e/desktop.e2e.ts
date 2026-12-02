@@ -97,12 +97,15 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
       await editor.getByRole('menuitemcheckbox', { name: '항상 위에 고정' }).click();
 
       await expect.poll(isPinned).toBe(true);
-      const pinButton = editor.getByRole('button', { name: '항상 위에 고정 해제' });
-      await expect.poll(() => pinButton.getAttribute('aria-pressed')).toBe('true');
+      const pinnedClass = () => editor.locator('.editor-screen.is-pinned').count();
+      await expect.poll(pinnedClass).toBe(1);
 
-      await pinButton.click();
+      await editor.getByRole('button', { name: '더보기' }).click();
+      const pinItem = editor.getByRole('menuitemcheckbox', { name: '항상 위에 고정' });
+      await expect.poll(() => pinItem.getAttribute('aria-checked')).toBe('true');
+      await pinItem.click();
       await expect.poll(isPinned).toBe(false);
-      await expect.poll(() => pinButton.count()).toBe(0);
+      await expect.poll(pinnedClass).toBe(0);
     } finally {
       await quit(app);
     }
