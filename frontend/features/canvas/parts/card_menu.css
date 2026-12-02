@@ -1,6 +1,5 @@
 /* 카드 오른쪽 클릭 메뉴(CardMenu). 표면·행은 공통 menu-surface/menu-row. */
 .canvas-screen .card-menu { position: absolute; z-index: 40; width: var(--card-menu-width); animation: card-menu-in 120ms var(--ease-out-expo, ease-out); }
-.canvas-screen .card-menu .menu-row > span { white-space: nowrap; }
 .canvas-screen .card-menu .menu-hint { font-size: 11px; }
 .canvas-screen .card-menu hr { height: 1px; margin: 5px 4px; border: 0; background: var(--canvas-hairline); }
 .canvas-screen .card-menu-colors { display: flex; gap: 8px; padding: 6px 10px 4px 33px; }
