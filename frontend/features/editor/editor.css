@@ -13,6 +13,8 @@
 .editor-tools { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
 .editor-topbar .window-controls button,.editor-topbar .icon-button { color: var(--note-muted); }
 .editor-topbar .window-controls button:hover,.editor-topbar .icon-button:hover { color: var(--note-text); background: color-mix(in srgb,var(--note-text) 8%,transparent); }
+.editor-topbar .icon-button.is-pinned { color: var(--note-text); background: color-mix(in srgb,var(--note-text) 12%,transparent); }
+.editor-topbar .icon-button.is-pinned:hover { background: color-mix(in srgb,var(--note-text) 18%,transparent); }
 .editor-title { color: var(--note-text); font-size: 13px; font-weight: 600; }
 .editor-tools .menu-popover { top: 38px; }
 .editor-content { flex: 1; min-height: 0; overflow: auto; }

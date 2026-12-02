@@ -54,6 +54,21 @@ type Story = StoryObj<typeof App>;
 
 export const Library: Story = { render: () => previewApp('library') };
 export const Editor: Story = { render: () => previewApp('note', fixtureNoteIds.project) };
+export const EditorPinned: Story = {
+  render: () => previewApp('note', fixtureNoteIds.project),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: '더보기' }));
+    const pinItem = await canvas.findByRole('menuitemcheckbox', { name: '항상 위에 고정' });
+    expect(pinItem).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(pinItem);
+    await waitFor(() => {
+      expect(canvas.getByRole('button', { name: '항상 위에 고정 해제' })).toHaveAttribute('aria-pressed', 'true');
+    });
+    await userEvent.click(canvas.getByRole('button', { name: '더보기' }));
+    expect(await canvas.findByRole('menuitemcheckbox', { name: '항상 위에 고정 해제' })).toHaveAttribute('aria-checked', 'true');
+  },
+};
 export const Canvas: Story = { render: () => previewApp('canvas') };
 export const Files: Story = { render: () => previewApp('files', undefined, makeSnapshot()) };
 export const Settings: Story = { render: () => previewApp('settings') };
