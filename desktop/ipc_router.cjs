@@ -74,12 +74,17 @@ function installIpc({
     }
   });
 
+  const WINDOW_ACTIONS = {
+    minimize: (win) => win.minimize(),
+    maximize: (win) => (win.isMaximized() ? win.unmaximize() : win.maximize()),
+    'toggle-always-on-top': (win) => windowManager.toggleAlwaysOnTop(win),
+  };
+
   ipcMain.handle('memoivy:window-action', (event, action) => {
     const win = windowManager.assertSender(event);
-    if (!['minimize', 'maximize'].includes(action)) throw new TypeError('Invalid window action');
-    if (action === 'minimize') win.minimize();
-    else if (win.isMaximized()) win.unmaximize();
-    else win.maximize();
+    const run = Object.hasOwn(WINDOW_ACTIONS, action) ? WINDOW_ACTIONS[action] : null;
+    if (!run) throw new TypeError('Invalid window action');
+    run(win);
   });
 
   ipcMain.handle('memoivy:window-state', (event) => windowManager.windowState(windowManager.assertSender(event)));

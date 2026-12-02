@@ -50,13 +50,17 @@ const bridge = Object.freeze({
   },
   importLegacy: () => engineRequest('memoivy:import-legacy'),
   windowAction(action) {
-    if (!['minimize', 'maximize', 'close'].includes(action)) throw new TypeError('Invalid window action');
+    if (!['minimize', 'maximize', 'close', 'toggle-always-on-top'].includes(action)) throw new TypeError('Invalid window action');
     if (action === 'close') void ipcRenderer.invoke('memoivy:close-window');
     else void ipcRenderer.invoke('memoivy:window-action', action);
   },
   onWindowState(listener) {
     if (typeof listener !== 'function') throw new TypeError('Listener must be a function');
-    const normalize = (state) => ({ maximized: state?.maximized === true, rounded: state?.rounded === true });
+    const normalize = (state) => ({
+      maximized: state?.maximized === true,
+      rounded: state?.rounded === true,
+      alwaysOnTop: state?.alwaysOnTop === true,
+    });
     const wrapped = (_event, state) => listener(normalize(state));
     ipcRenderer.on('memoivy:window-state', wrapped);
     void ipcRenderer.invoke('memoivy:window-state').then((state) => listener(normalize(state))).catch(() => undefined);
