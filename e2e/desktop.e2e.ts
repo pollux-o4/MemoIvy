@@ -84,6 +84,30 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     await quit(reopened.app);
   });
 
+  test('메모 창에서 항상 위에 고정을 켜고 끌 수 있다', async () => {
+    const { app, library } = await launch();
+    try {
+      await library.getByRole('button', { name: 'New' }).click();
+      await library.getByRole('menuitem', { name: /메모/ }).click();
+      const editor = await windowWith(app, '.editor-screen');
+      const isPinned = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((win) => win.isAlwaysOnTop()));
+
+      expect(await isPinned()).toBe(false);
+      await editor.getByRole('button', { name: '더보기' }).click();
+      await editor.getByRole('menuitemcheckbox', { name: '항상 위에 고정' }).click();
+
+      await expect.poll(isPinned).toBe(true);
+      const pinButton = editor.getByRole('button', { name: '항상 위에 고정 해제' });
+      await expect.poll(() => pinButton.getAttribute('aria-pressed')).toBe('true');
+
+      await pinButton.click();
+      await expect.poll(isPinned).toBe(false);
+      await expect.poll(() => pinButton.count()).toBe(0);
+    } finally {
+      await quit(app);
+    }
+  });
+
   // 검증: DATA-001, DATA-003. 파일 선택만 대신하고 나머지는 실제 IPC와 엔진으로 실행한다.
   test.each(['자동', '수동'])('이전 메모 %s 가져오기는 원본과 첨부를 보존한다', async (mode) => {
     const temp = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-import-'));
