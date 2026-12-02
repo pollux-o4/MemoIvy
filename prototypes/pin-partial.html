@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>고정 표시 — 리본 01 + 위치 5가지 + 별 3가지 + 손그림 3가지</title>
+<style>
+:root { --bg:#f4f1ea; --ink:#2a2d27; --muted:#6c7065; }
+* { box-sizing:border-box; }
+body { margin:0; padding:40px 48px 80px; background:var(--bg); color:var(--ink); font:14px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif; }
+h1 { margin:0 0 4px; font-size:22px; letter-spacing:-.01em; }
+.lede { margin:0 0 36px; color:var(--muted); max-width:860px; }
+.grid { display:grid; grid-template-columns:repeat(4,300px); gap:44px 32px; }
+figure { margin:0; }
+figcaption { margin-top:12px; font-size:13px; }
+figcaption b { display:block; font-size:14px; }
+figcaption span { color:var(--muted); }
+.row { display:flex; gap:10px; margin-top:10px; }
+.zoom { margin-top:10px; height:64px; display:grid; place-items:start center; overflow:hidden; border-radius:10px; background:#e3f1dc; }
+.zoom > div { transform:scale(2.4); transform-origin:50% 0; }
+
+.note { --c:#e3f1dc; --t:#2b3a2b; --m:#6e7f6a; --a:#7cc16a; position:relative; overflow:hidden; width:300px; height:170px; background:var(--c); color:var(--t); border-radius:14px; box-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(40,50,30,.10); }
+.note.yellow { --c:#fbefb4; --t:#3d3519; --m:#8a7c46; --a:#e8bf3a; }
+.note.pink { --c:#fadbe1; --t:#43262c; --m:#8f6168; --a:#ea8199; }
+.note.blue { --c:#dbe9f7; --t:#22313f; --m:#62768a; --a:#5fa0e6; }
+.note.dark { --c:#3b3a2c; --t:#f3efd9; --m:#b9b39a; --a:#e2c25a; }
+.mini { width:145px; height:44px; border-radius:10px; }
+.bar { position:relative; z-index:2; height:46px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:0 10px; }
+.side { display:flex; gap:4px; } .side.r { justify-content:flex-end; }
+.side i { width:24px; height:24px; display:grid; place-items:center; color:var(--m); font-style:normal; font-size:12px; }
+.title { font-weight:650; font-size:13px; }
+.body { position:relative; z-index:2; padding:4px 20px; font-size:12px; line-height:1.75; }
+.body p { margin:0; }
+.body .done { text-decoration:line-through; opacity:.5; }
+
+/* 리본: 상단 가운데, 또렷한 가장자리, 정적. 모양은 SVG 한 장(강조색=currentColor) */
+.rib { position:absolute; top:0; left:50%; translate:-50% 0; color:var(--a); pointer-events:none; display:block; }
+.rib.full { left:0; right:0; translate:none; border-radius:inherit; overflow:hidden; }
+.bar .title:has(.bstar), .tw { position:relative; isolation:isolate; display:inline-block; }
+.bstar { position:absolute; z-index:-1; pointer-events:none; }
+.bstar.b1 { left:50%; top:50%; translate:-50% -50%; }
+.bstar.h1 { left:50%; top:50%; translate:-50% -54%; rotate:-8deg; }
+.bstar.h2 { left:50%; top:50%; translate:-50% -50%; rotate:-4deg; }
+.bstar.h3 { left:-17px; top:-9px; rotate:-10deg; }
+.bstar.b2 { right:-7px; top:-6px; }
+.title .tstar { display:inline-block; margin-left:3px; vertical-align:-1px; }
+.mini .title.mt { text-align:center; padding-top:4px; font-size:12px; font-weight:600; }
+.rib svg { display:block; overflow:visible; }
+.rib .shade { fill:#000; opacity:.14; }
+.rib .hi { fill:#fff; opacity:.32; }
+.rib .ring { fill:none; stroke:var(--c); stroke-width:1.5; }
+.rib .stitch { fill:none; stroke:#fff; stroke-opacity:.55; stroke-width:1; stroke-dasharray:2 2; }
+</style>
+</head>
+<body>
+<h1>고정 표시 — 리본 01 + 위치 5가지 + 별 3가지 + 손그림 3가지</h1>
+<p class="lede">리본 01의 위치 후보 5가지와 제목 뒤 별. 흐림 없이 모두 또렷한 가장자리, 정적 SVG 하나, 메모 강조색 하나에서 명암만 파생합니다. 각 시안 아래 둥근 칸은 2.4배 확대본입니다.</p>
+<div class="grid" id="grid"></div>
+<template id="tpl">
+  <div class="bar"><div class="side"><i>✕</i><i>–</i><i>▢</i></div><div class="title">메모</div><div class="side r"><i>◎</i><i>◐</i><i>⋯</i></div></div>
+  <div class="body"><p>하나씩 완성하기</p><p class="done">☑ 아이디어 기록하기</p><p>☐ 다음 작업 시작하기</p></div>
+</template>
+<script>
+// [이름, 설명, SVG(w,h,내용)]
+const V = [
+  ['01 · 기본 리본','짧은 띠 끝이 V자로 갈라짐 (리본 계열에서 유지)',16,14,`<path d="M0 0h16v14l-8-4.5L0 14z" fill="currentColor"/><path d="M0 0h16v2H0z" class="shade"/>`],
+  ['P1 · 왼쪽 끝','닫기 버튼 위, 왼쪽 모서리에 바짝',16,14,`<path d="M0 0h16v14l-8-4.5L0 14z" fill="currentColor"/><path d="M0 0h16v2H0z" class="shade"/>`,'22px'],
+  ['P2 · 왼쪽 중간','창 버튼과 제목 사이 빈 칸',16,14,`<path d="M0 0h16v14l-8-4.5L0 14z" fill="currentColor"/><path d="M0 0h16v2H0z" class="shade"/>`,'25%'],
+  ['P3 · 제목 바로 오른쪽','제목 옆에 붙어 제목과 한 묶음',16,14,`<path d="M0 0h16v14l-8-4.5L0 14z" fill="currentColor"/><path d="M0 0h16v2H0z" class="shade"/>`,'calc(50% + 24px)'],
+  ['P4 · 오른쪽 중간','제목과 오른쪽 버튼 사이 빈 칸 (스크린샷 위치)',16,14,`<path d="M0 0h16v14l-8-4.5L0 14z" fill="currentColor"/><path d="M0 0h16v2H0z" class="shade"/>`,'75%'],
+  ['P5 · 오른쪽 끝','더보기 버튼 위, 오른쪽 모서리에 바짝',16,14,`<path d="M0 0h16v14l-8-4.5L0 14z" fill="currentColor"/><path d="M0 0h16v2H0z" class="shade"/>`,'calc(100% - 22px)'],
+  ['S1 · 제목 뒤 별','메모 글자 바로 뒤에 강조색으로 칠한 작은 별 (11px, 둥근 꼭짓점)',0,0,'','star'],
+  ['S2 · 글자 뒤 큰 별','메모 글자 뒤 가운데에 겹친 별 (22px), 글자가 위에 올라옴',0,0,'','b1'],
+  ['S3 · 끝 글자에 걸친 별','모 자 오른쪽 위에 반쯤 겹친 별 (16px)',0,0,'','b2'],
+  ['H1 · 손그림 별','펜으로 한 번에 그은 별 테두리, 글자 아래층이라 획이 글자를 가리지 않음',0,0,'','h1'],
+  ['H2 · 손그림 동그라미','문제 번호 치듯 제목을 한 바퀴 감고 끝이 살짝 겹침',0,0,'','h2'],
+  ['H3 · 작은 손그림 별','제목 왼쪽 위에 작게 그은 별, 글자와 거의 겹치지 않음',0,0,'','h3'],
+];
+const ribbon = (w,h,inner,x) => w ? `<i class="rib"${x?` style="left:${x}"`:''}><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg></i>` : `<i class="rib full"><svg width="100%" height="${h}" viewBox="0 0 100 ${h}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg></i>`;
+const STARS = {h1:`<svg class="bstar h1" width="44" height="40" viewBox="0 0 44 40" aria-hidden="true"><path d="M9 37Q15 19 22.5 3Q28 20 35 36.5Q21 26 4 15.5Q21 14.5 40 13.2Q24 25 7.5 38.5" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,h2:`<svg class="bstar h2" width="46" height="26" viewBox="0 0 46 26" aria-hidden="true"><path d="M30 3.5C18 1 4 5 3 13.5S16 25 27 23.5 44 17 43 10.5 33 2 21 3.2" fill="none" stroke="var(--a)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,h3:`<svg class="bstar h3" width="20" height="19" viewBox="0 0 44 40" aria-hidden="true"><path d="M9 37Q15 19 22.5 3Q28 20 35 36.5Q21 26 4 15.5Q21 14.5 40 13.2Q24 25 7.5 38.5" fill="none" stroke="var(--a)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,b1:`<svg class="bstar b1" width="22" height="22" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.55 3.3 3.6.45-2.65 2.5.68 3.57L6 8.85 2.82 10.62l.68-3.57L.85 4.55l3.6-.45z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linejoin="round"/></svg>`,b2:`<svg class="bstar b2" width="16" height="16" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.55 3.3 3.6.45-2.65 2.5.68 3.57L6 8.85 2.82 10.62l.68-3.57L.85 4.55l3.6-.45z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linejoin="round"/></svg>`};
+const tpl = document.getElementById('tpl'), grid = document.getElementById('grid');
+V.forEach(([name,desc,w,h,inner,x]) => {
+  const fig = document.createElement('figure');
+  const note = document.createElement('div'); note.className = 'note';
+  note.append(tpl.content.cloneNode(true)); if (STARS[x]) note.querySelector('.title').insertAdjacentHTML('afterbegin', STARS[x]); else if (x==='star') note.querySelector('.title').insertAdjacentHTML('beforeend', '<svg class="tstar" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.55 3.3 3.6.45-2.65 2.5.68 3.57L6 8.85 2.82 10.62l.68-3.57L.85 4.55l3.6-.45z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linejoin="round"/></svg>'); else note.insertAdjacentHTML('beforeend', ribbon(w,h,inner,x));
+  fig.append(note);
+  fig.insertAdjacentHTML('beforeend', `<div class="zoom note" style="width:300px;height:70px;box-shadow:none"><div style="position:relative;width:${w||300}px;height:${h}px">${STARS[x] ? `<div class="title" style="position:absolute;left:50%;translate:-50% 0;top:6px">${STARS[x]}메모</div>` : x==='star' ? `<div class="title" style="position:absolute;left:50%;translate:-50% 0;top:2px">메모<svg class="tstar" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.55 3.3 3.6.45-2.65 2.5.68 3.57L6 8.85 2.82 10.62l.68-3.57L.85 4.55l3.6-.45z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linejoin="round"/></svg></div>` : ribbon(w,h,inner)}</div></div>`);
+  for (const pair of [['yellow','pink'],['blue','dark']]) {
+    const row = document.createElement('div'); row.className = 'row';
+    pair.forEach(t => { const m = document.createElement('div'); m.className = `note mini ${t}`; m.insertAdjacentHTML('beforeend', STARS[x] ? `<div class="title mt"><span class="tw">${STARS[x]}메모</span></div>` : x==='star' ? '<div class="title mt">메모<svg class="tstar" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8l1.55 3.3 3.6.45-2.65 2.5.68 3.57L6 8.85 2.82 10.62l.68-3.57L.85 4.55l3.6-.45z" fill="var(--a)" stroke="var(--a)" stroke-width="1" stroke-linejoin="round"/></svg></div>' : ribbon(w,h,inner,x)); row.append(m); });
+    fig.append(row);
+  }
+  fig.insertAdjacentHTML('beforeend', `<figcaption><b>${name}</b><span>${desc}</span></figcaption>`);
+  grid.append(fig);
+});
+</script>
+</body>
+</html>
