@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createWindowManager } = require('./window_manager.cjs');
-const { windowChrome } = require('./window_chrome.cjs');
+const { windowChrome, windowSize, SHADOW_INSET } = require('./window_chrome.cjs');
 const windowKinds = require('./window_kinds.json');
 
 function createHarness() {
@@ -60,6 +60,17 @@ test('every window kind takes its chrome from the platform policy and disables s
     assert.deepEqual({ transparent: win.options.transparent, backgroundColor: win.options.backgroundColor }, windowChrome(process.platform, false), kind);
     assert.equal(win.options.webPreferences.spellcheck, false, kind);
   }
+});
+
+test('transparent windows grow by the shadow inset that app.css paints in', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'frontend', 'app', 'app.css'), 'utf8');
+  assert.match(css, new RegExp(`--memoivy-frame-inset: ${SHADOW_INSET}px;`));
+  const size = windowKinds.note;
+  assert.deepEqual(windowSize(size, { transparent: false }), size);
+  assert.deepEqual(windowSize(size, { transparent: true }), {
+    width: size.width + 2 * SHADOW_INSET, height: size.height + 2 * SHADOW_INSET,
+    minWidth: size.minWidth + 2 * SHADOW_INSET, minHeight: size.minHeight + 2 * SHADOW_INSET,
+  });
 });
 
 test('transparent windows reapply their transparent background after showing', () => {

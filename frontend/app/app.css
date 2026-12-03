@@ -20,3 +20,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid color-mix(in srgb
 .app-root.is-backdrop .window-title { color: var(--memoivy-muted); }
 .app-root.is-maximized { border-radius: 0; border-color: transparent; }
 .app-root.is-square-frame { border-radius: 0; }
+/* 투명 둥근 창은 시스템 그림자가 없어 창 둘레 여백에 그림자를 직접 그린다(window_chrome SHADOW_INSET과 같은 값). 최대화면 여백을 없앤다. */
+:root { --memoivy-frame-inset: 12px; }
+.app-root:not(.is-square-frame):not(.is-maximized) {
+  position: absolute;
+  inset: var(--memoivy-frame-inset);
+  width: auto;
+  height: auto;
+  box-shadow: 0 0 0 1px light-dark(rgba(0,0,0,.14), rgba(0,0,0,.5)), 0 2px 4px light-dark(rgba(0,0,0,.08), rgba(0,0,0,.3)), 0 4px 12px light-dark(rgba(0,0,0,.14), rgba(0,0,0,.4));
+  transition: box-shadow 160ms ease-out;
+}
+.app-root.is-backdrop:not(.is-square-frame):not(.is-maximized) { box-shadow: 0 0 0 1px light-dark(rgba(0,0,0,.1), rgba(0,0,0,.4)), 0 2px 6px light-dark(rgba(0,0,0,.08), rgba(0,0,0,.25)); }

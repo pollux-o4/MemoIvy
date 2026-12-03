@@ -969,8 +969,10 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     const { app, library } = await launch(dir);
     try {
       const window = await app.browserWindow(library);
-      await window.evaluate((win) => win.setSize(360, 420));
-      await expect.poll(() => library.evaluate(() => [innerWidth, innerHeight])).toEqual([360, 420]);
+      // 최소 너비 창: Linux 투명 창은 그림자 여백만큼 창이 크다(window_chrome SHADOW_INSET).
+      const [minWidth] = await window.evaluate((win) => win.getMinimumSize());
+      await window.evaluate((win, width) => win.setSize(width, 420), minWidth);
+      await expect.poll(() => library.evaluate(() => [innerWidth, innerHeight])).toEqual([minWidth, 420]);
       const roots = library.getByRole('region', { name: '메모와 프로젝트' });
       await expect.poll(() => roots.locator(':scope > * .project-name, :scope > .note-card .card-title').allTextContents()).toEqual(['작업 프로젝트', '최근 메모']);
       const projectDisclosure = library.locator('.project-section > .disclosure');

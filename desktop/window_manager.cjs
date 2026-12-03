@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { homeToReplace, shouldShowLibrary } = require('./window_policy.cjs');
+const { windowSize } = require('./window_chrome.cjs');
 
 // 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
 const PIN_LEVEL = 'floating';
@@ -177,7 +178,7 @@ function createWindowManager({
     }
     const chrome = windowChrome(platform, nativeTheme.shouldUseDarkColors);
     const win = new BrowserWindow({
-      ...windowKinds[kind],
+      ...windowSize(windowKinds[kind], chrome),
       frame: false,
       ...chrome,
       show: false,
