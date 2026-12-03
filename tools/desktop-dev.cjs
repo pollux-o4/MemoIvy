@@ -6,6 +6,21 @@ const { displayServer } = require('../desktop/display_server.cjs');
 const { toArgs } = require('../desktop/chromium_switches.cjs');
 const children = new Set();
 let stopping = false;
+function parsePort(argv, env) {
+  let raw;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--port' || arg === '-p') raw = argv[i + 1];
+    else if (arg.startsWith('--port=')) raw = arg.slice('--port='.length);
+    else if (!arg.startsWith('-') && raw === undefined) raw = arg;
+  }
+  raw ??= env.MEMOIVY_DEV_PORT || env.PORT;
+  const port = raw === undefined ? 5173 : Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`유효하지 않은 포트 번호입니다: ${raw}`);
+  }
+  return port;
+}
 function start(command, args, env = {}) {
   const child = spawn(command, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } });
   children.add(child);
@@ -33,14 +48,16 @@ function ready(url, timeout = 30000) {
   });
 }
 (async () => {
+  const port = parsePort(process.argv.slice(2), process.env);
+  const devUrl = `http://127.0.0.1:${port}`;
   const build = start('cargo', ['build', '--manifest-path', 'engine/Cargo.toml', '--locked']);
   const code = await new Promise(resolve => build.on('exit', resolve));
   if (code !== 0 || stopping) return stop(1);
-  const vite = start(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js')]);
+  const vite = start(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js')], { MEMOIVY_DEV_PORT: String(port) });
   vite.on('exit', code => stop(code || 0));
-  await ready('http://127.0.0.1:5173');
+  await ready(devUrl);
   if (stopping) return;
   // 시작 스위치를 미리 붙여 main의 재실행(부모 추적이 끊김)을 피한다.
-  const electron = start(require('electron'), [...toArgs(displayServer(process.platform, process.env).launchSwitches), '.'], { MEMOIVY_RENDERER_URL: 'http://127.0.0.1:5173' });
+  const electron = start(require('electron'), [...toArgs(displayServer(process.platform, process.env).launchSwitches), '.'], { MEMOIVY_RENDERER_URL: devUrl });
   electron.on('exit', code => stop(code || 0));
 })().catch(error => { console.error(error.message); stop(1); });
