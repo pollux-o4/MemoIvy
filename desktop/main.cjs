@@ -11,7 +11,7 @@ const { isSafeExternal, openExternal } = require('./external_links.cjs');
 const { createEngineRuntime } = require('./engine_runtime.cjs');
 const { createWindowManager } = require('./window_manager.cjs');
 const { installIpc } = require('./ipc_router.cjs');
-const { displayServer, applyDisplayServer } = require('./display_server.cjs');
+const { chromiumSwitches, applySwitches } = require('./chromium_switches.cjs');
 
 function overrideDataPath() {
   const override = process.env.MEMOIVY_DATA_DIR;
@@ -27,7 +27,7 @@ if (process.platform === 'linux') {
   app.setDesktopName('io.github.pollux_o4.MemoIvy.desktop');
   app.commandLine.appendSwitch('class', 'io.github.pollux_o4.MemoIvy');
 }
-applyDisplayServer(app.commandLine, displayServer(process.platform, process.env), process.argv);
+applySwitches(app.commandLine, chromiumSwitches(process.platform, process.env), process.argv);
 const dataOverride = overrideDataPath();
 const snapDirectory = !dataOverride && process.platform === 'linux' ? snapDataDirectory(process.env) : undefined;
 const profileDirectory = dataOverride ?? snapDirectory;
