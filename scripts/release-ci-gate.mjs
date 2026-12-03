@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { gh, mergedReleasePr } from './lib/release-pr.mjs';
+import { ensurePrHead, gh, mergedReleasePr } from './lib/release-pr.mjs';
 
 export const CI_WORKFLOW = '.github/workflows/ci.yml';
 
@@ -31,8 +31,7 @@ function main() {
   const sha = process.env.GITHUB_SHA;
   const pr = mergedReleasePr(repo, sha);
   const headSha = pr?.head.sha;
-  // 병합 시 PR 브랜치가 자동 삭제되면 체크아웃에 그 커밋이 없다. PR 참조는 GitHub이 계속 보관한다.
-  if (pr && !tree(headSha)) execFileSync('git', ['fetch', '--no-tags', 'origin', `refs/pull/${pr.number}/head`], { stdio: 'inherit' });
+  if (pr) ensurePrHead(pr);
   const decision = decideGate({
     releaseTree: tree(sha),
     pr,

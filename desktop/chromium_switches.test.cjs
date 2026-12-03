@@ -24,6 +24,6 @@ test('실행 중 스위치는 argv에 없을 때만 넣는다', () => {
   const calls = [];
   const commandLine = { appendSwitch: (key, value) => calls.push([key, value]) };
   applySwitches(commandLine, PROCESS_MODEL_SWITCHES, ['electron', '.']);
-  applySwitches(commandLine, PROCESS_MODEL_SWITCHES, ['electron', '--process-per-site', '.']);
-  assert.deepEqual(calls, [['process-per-site', '']]);
+  applySwitches(commandLine, PROCESS_MODEL_SWITCHES, ['electron', '--process-per-site', '--enable-features=X', '.']);
+  assert.deepEqual(calls, [['process-per-site', ''], ['enable-features', 'NetworkServiceInProcess2']]);
 });

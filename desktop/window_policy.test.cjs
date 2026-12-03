@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { roleOf, homeToReplace, shouldShowLibrary } = require('./window_policy.cjs');
 const { createWindowManager } = require('./window_manager.cjs');
-const { windowChrome } = require('./window_chrome.cjs');
+const { windowFrame } = require('./window_chrome.cjs');
 const windowKinds = require('./window_kinds.json');
 
 function once(values) {
@@ -89,6 +89,7 @@ function mainHarness() {
     isMaximized() { return false; }
     isFullScreen() { return false; }
     show() { this.visible = true; }
+    setBackgroundColor() {}
     hide() { this.visible = false; }
     focus() {}
     close() {
@@ -102,7 +103,7 @@ function mainHarness() {
     BrowserWindow: FakeWindow,
     nativeTheme: { shouldUseDarkColors: false },
     windowKinds,
-    windowChrome,
+    windowFrame: windowFrame(process.platform),
     preloadPath: 'preload.cjs',
     isPackaged: true,
     rendererTarget: (kind, id) => `file:///index.html?window=${kind}${id ? `&id=${id}` : ''}`,

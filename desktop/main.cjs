@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const { absoluteDirectory, linuxDataHome, snapDataDirectory, legacyNotesPath: findLegacyNotes } = require('./data_paths.cjs');
-const { windowChrome } = require('./window_chrome.cjs');
+const { windowFrame } = require('./window_chrome.cjs');
 const { isSafeExternal, openExternal } = require('./external_links.cjs');
 const { createEngineRuntime } = require('./engine_runtime.cjs');
 const { createWindowManager } = require('./window_manager.cjs');
@@ -109,7 +109,7 @@ windowManager = createWindowManager({
   BrowserWindow,
   nativeTheme,
   windowKinds,
-  windowChrome: (platform, dark) => windowChrome(platform, dark, display.transparentWindows),
+  windowFrame: windowFrame(process.platform),
   preloadPath: path.join(__dirname, 'preload.cjs'),
   isPackaged: app.isPackaged,
   rendererTarget,

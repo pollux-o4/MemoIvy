@@ -13,8 +13,7 @@ function createWindowManager({
   BrowserWindow,
   nativeTheme,
   windowKinds,
-  windowChrome,
-  platform = process.platform,
+  windowFrame,
   preloadPath,
   isPackaged,
   rendererTarget,
@@ -146,7 +145,7 @@ function createWindowManager({
   function windowState(win) {
     return {
       maximized: win.isMaximized() || win.isFullScreen(),
-      rounded: windowChrome(platform).transparent,
+      rounded: windowFrame.rounded,
       alwaysOnTop: typeof win.isAlwaysOnTop === 'function' ? win.isAlwaysOnTop() : false,
     };
   }
@@ -176,9 +175,8 @@ function createWindowManager({
       return existing;
     }
     const win = new BrowserWindow({
-      ...windowKinds[kind],
+      ...windowFrame.options(windowKinds[kind], nativeTheme.shouldUseDarkColors),
       frame: false,
-      ...windowChrome(platform, nativeTheme.shouldUseDarkColors),
       show: false,
       webPreferences: {
         preload: preloadPath,
@@ -197,6 +195,7 @@ function createWindowManager({
     windowByKey.set(key, win);
     win.once('ready-to-show', () => {
       win.show();
+      windowFrame.afterShow(win);
       replaceOtherHome(key);
     });
     const sendWindowState = () => { if (!contents.isDestroyed()) contents.send('memoivy:window-state', windowState(win)); };
