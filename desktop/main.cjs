@@ -12,7 +12,7 @@ const { createEngineRuntime } = require('./engine_runtime.cjs');
 const { createWindowManager } = require('./window_manager.cjs');
 const { installIpc } = require('./ipc_router.cjs');
 const { displayServer } = require('./display_server.cjs');
-const { missingLaunchArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
+const { missingSwitches, toArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
 
 function overrideDataPath() {
   const override = process.env.MEMOIVY_DATA_DIR;
@@ -29,7 +29,8 @@ if (process.platform === 'linux') {
   app.commandLine.appendSwitch('class', 'io.github.pollux_o4.MemoIvy');
 }
 // 시작 전에만 유효한 스위치가 빠졌으면 붙여서 한 번 재실행한다(창·단일 인스턴스 잠금 전).
-const relaunchArgs = missingLaunchArgs(process.platform, process.env, process.argv);
+const display = displayServer(process.platform, process.env);
+const relaunchArgs = toArgs(missingSwitches(display.launchSwitches, process.argv));
 if (relaunchArgs.length > 0) {
   app.relaunch({ args: [...process.argv.slice(1), ...relaunchArgs] });
   app.exit(0);
@@ -108,7 +109,7 @@ windowManager = createWindowManager({
   BrowserWindow,
   nativeTheme,
   windowKinds,
-  windowChrome: (platform, dark) => windowChrome(platform, dark, displayServer(process.platform, process.env).transparentWindows),
+  windowChrome: (platform, dark) => windowChrome(platform, dark, display.transparentWindows),
   preloadPath: path.join(__dirname, 'preload.cjs'),
   isPackaged: app.isPackaged,
   rendererTarget,

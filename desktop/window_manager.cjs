@@ -2,7 +2,9 @@
 
 const { randomUUID } = require('node:crypto');
 const { homeToReplace, shouldShowLibrary } = require('./window_policy.cjs');
-const { PIN_LEVEL } = require('./display_server.cjs');
+
+// 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
+const PIN_LEVEL = 'floating';
 
 /**
  * 다중 BrowserWindow 생명주기·홈 자리 교체·초안 저장(flush) 조율을 맡는 Mediator.

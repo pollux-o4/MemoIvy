@@ -2,7 +2,8 @@ const { spawn } = require('node:child_process');
 const http = require('node:http');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const { launchArgs } = require('../desktop/chromium_switches.cjs');
+const { displayServer } = require('../desktop/display_server.cjs');
+const { toArgs } = require('../desktop/chromium_switches.cjs');
 const children = new Set();
 let stopping = false;
 function start(command, args, env = {}) {
@@ -40,6 +41,6 @@ function ready(url, timeout = 30000) {
   await ready('http://127.0.0.1:5173');
   if (stopping) return;
   // 시작 스위치를 미리 붙여 main의 재실행(부모 추적이 끊김)을 피한다.
-  const electron = start(require('electron'), [...launchArgs(process.platform, process.env), '.'], { MEMOIVY_RENDERER_URL: 'http://127.0.0.1:5173' });
+  const electron = start(require('electron'), [...toArgs(displayServer(process.platform, process.env).launchSwitches), '.'], { MEMOIVY_RENDERER_URL: 'http://127.0.0.1:5173' });
   electron.on('exit', code => stop(code || 0));
 })().catch(error => { console.error(error.message); stop(1); });
