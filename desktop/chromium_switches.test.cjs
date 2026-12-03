@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { chromiumSwitches, applySwitches } = require('./chromium_switches.cjs');
+const { chromiumSwitches, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
 const { displayServer } = require('./display_server.cjs');
 
 function fakeCommandLine() {
@@ -10,6 +10,12 @@ function fakeCommandLine() {
   // Electron이 Wayland 세션에서 스스로 채운 값을 흉내 낸다. 판단은 argv로만 해야 한다.
   return { calls, hasSwitch: () => true, appendSwitch(key, value) { calls.push([key, value]); } };
 }
+
+test('모든 플랫폼에서 렌더러를 출처별로 공유한다', () => {
+  for (const platform of ['win32', 'darwin', 'linux']) {
+    assert.deepEqual(chromiumSwitches(platform, {}).slice(-PROCESS_MODEL_SWITCHES.length), PROCESS_MODEL_SWITCHES);
+  }
+});
 
 test('Linux Wayland는 표시 서버 스위치를 함께 낸다', () => {
   assert.deepEqual(chromiumSwitches('linux', { XDG_SESSION_TYPE: 'wayland' })[0], ['ozone-platform', 'x11']);

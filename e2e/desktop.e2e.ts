@@ -94,6 +94,22 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     }
   });
 
+  // 검증: NOTE-001. 창이 늘어도 렌더러 프로세스는 하나를 함께 쓴다(메모리 상한).
+  test('여러 메모 창이 렌더러 프로세스 하나를 함께 쓴다', async () => {
+    const { app, library } = await launch();
+    try {
+      for (let i = 0; i < 3; i += 1) {
+        await library.getByRole('button', { name: 'New' }).click();
+        await library.getByRole('menuitem', { name: /메모/ }).click();
+      }
+      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(4);
+      const renderers = await app.evaluate(({ BrowserWindow }) => new Set(BrowserWindow.getAllWindows().map((win) => win.webContents.getOSProcessId())).size);
+      expect(renderers).toBe(1);
+    } finally {
+      await quit(app);
+    }
+  });
+
   test('메모 창에서 항상 위에 고정을 켜고 끌 수 있다', async () => {
     const { app, library } = await launch();
     try {
