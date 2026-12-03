@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { gh, mergedReleasePr } from './lib/release-pr.mjs';
 
 export const CI_WORKFLOW = '.github/workflows/ci.yml';
 
@@ -15,10 +16,6 @@ export function decideGate({ releaseTree, pr, prHeadTree, prRuns }) {
   const ok = prRuns.some((run) => run.path === CI_WORKFLOW && run.event === 'push' && run.conclusion === 'success');
   if (!ok) return { passed: false, reason: `PR #${pr.number} 마지막 커밋에 성공한 dev 푸시 CI가 없다` };
   return { passed: true, reason: `PR #${pr.number}에서 같은 코드가 CI를 통과했다` };
-}
-
-function gh(path) {
-  return JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8' }));
 }
 
 function tree(rev) {
@@ -32,7 +29,7 @@ function tree(rev) {
 function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   const sha = process.env.GITHUB_SHA;
-  const pr = gh(`repos/${repo}/commits/${sha}/pulls`).find((p) => p.merged_at && p.base.ref === 'main');
+  const pr = mergedReleasePr(repo, sha);
   const headSha = pr?.head.sha;
   // 병합 시 PR 브랜치가 자동 삭제되면 체크아웃에 그 커밋이 없다. PR 참조는 GitHub이 계속 보관한다.
   if (pr && !tree(headSha)) execFileSync('git', ['fetch', '--no-tags', 'origin', `refs/pull/${pr.number}/head`], { stdio: 'inherit' });

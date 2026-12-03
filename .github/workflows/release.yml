@@ -81,6 +81,22 @@ jobs:
           TAG: ${{ needs.draft.outputs.tag }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 
+  # 출시가 공개된 뒤에만 병합 PR 커밋의 `Closes: #N` 이슈를 출시 버전과 함께 닫는다(OPS-005).
+  close-issues:
+    needs: [draft, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: node scripts/close-released-issues.mjs
+
   snap-candidate:
     needs: [draft, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' && vars.SNAP_STORE_CANDIDATE_ENABLED == 'true' }}
