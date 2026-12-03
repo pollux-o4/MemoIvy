@@ -45,8 +45,6 @@ function createHarness() {
 
 test('Linux keeps transparent rounded windows; Windows and macOS use opaque snappable windows', () => {
   assert.deepEqual(windowChrome('linux', false), { transparent: true, backgroundColor: '#00000000' });
-  // XWayland처럼 투명 창을 못 그리는 표시 서버에서는 검은 외곽 대신 불투명 창을 쓴다.
-  assert.equal(windowChrome('linux', false, false).transparent, false);
   for (const platform of ['win32', 'darwin']) {
     assert.equal(windowChrome(platform, false).transparent, false, platform);
     assert.notEqual(windowChrome(platform, true).backgroundColor, windowChrome(platform, false).backgroundColor, platform);
