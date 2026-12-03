@@ -109,7 +109,7 @@ windowManager = createWindowManager({
   BrowserWindow,
   nativeTheme,
   windowKinds,
-  windowChrome,
+  windowChrome: (platform, dark) => windowChrome(platform, dark, display.transparentWindows),
   preloadPath: path.join(__dirname, 'preload.cjs'),
   isPackaged: app.isPackaged,
   rendererTarget,

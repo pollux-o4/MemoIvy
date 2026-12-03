@@ -33,3 +33,9 @@ test('MEMOIVY_NATIVE_WAYLAND=1이면 Wayland에서도 네이티브', () => {
   assert.equal(strategy.name, 'native');
   assert.deepEqual(strategy.launchSwitches, []);
 });
+
+test('XWayland만 투명 창을 끈다', () => {
+  assert.equal(displayServer('linux', { XDG_SESSION_TYPE: 'wayland' }).transparentWindows, false);
+  assert.equal(displayServer('linux', { XDG_SESSION_TYPE: 'x11' }).transparentWindows, true);
+  assert.equal(displayServer('win32', {}).transparentWindows, true);
+});
