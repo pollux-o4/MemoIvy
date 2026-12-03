@@ -34,14 +34,14 @@ const relaunchArgs = toArgs(missingSwitches(display.launchSwitches, process.argv
 if (relaunchArgs.length > 0) {
   app.relaunch({ args: [...process.argv.slice(1), ...relaunchArgs] });
   app.exit(0);
-  return;
 }
 applySwitches(app.commandLine, PROCESS_MODEL_SWITCHES, process.argv);
 const dataOverride = overrideDataPath();
 const snapDirectory = !dataOverride && process.platform === 'linux' ? snapDataDirectory(process.env) : undefined;
 const profileDirectory = dataOverride ?? snapDirectory;
 if (profileDirectory) app.setPath('userData', path.join(profileDirectory, 'electron-profile'));
-const gotLock = app.requestSingleInstanceLock();
+// 재실행으로 넘기는 프로세스는 잠금을 잡지 않고 끝나며, 아래 앱 시작도 건너뛴다.
+const gotLock = relaunchArgs.length === 0 && app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 
 // 개발 렌더러 주소. 이미 쓰는 dev 서버와 겹치지 않게 검수용 포트로 바꿀 수 있다.
