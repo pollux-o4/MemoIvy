@@ -24,8 +24,8 @@ async function settle(page: Page): Promise<void> {
   let previous = '';
   await expect.poll(async () => { const now = await world(); const same = now === previous; previous = now; return same; }, { intervals: [120] }).toBe(true);
 }
-async function launch(dir = dataDir): Promise<{ app: ElectronApplication; library: Page }> {
-  const app = await electron.launch({ args: ['--ozone-platform=x11', '.'], cwd: root, env: { ...headlessEnv, MEMOIVY_DATA_DIR: dir, XDG_DATA_HOME: dir, SNAP_USER_DATA: '', MEMOIVY_RENDERER_URL: rendererUrl } as Record<string, string> });
+async function launch(dir = dataDir, { args = ['--ozone-platform=x11'], env = {} }: { args?: string[]; env?: Record<string, string> } = {}): Promise<{ app: ElectronApplication; library: Page }> {
+  const app = await electron.launch({ args: [...args, '.'], cwd: root, env: { ...headlessEnv, ...env, MEMOIVY_DATA_DIR: dir, XDG_DATA_HOME: dir, SNAP_USER_DATA: '', MEMOIVY_RENDERER_URL: rendererUrl } as Record<string, string> });
   const library = await app.firstWindow();
   await library.waitForSelector('.library-screen');
   return { app, library };
@@ -82,6 +82,49 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     const reopened = await launch();
     await expect.poll(() => reopened.library.locator('.note-card').filter({ hasText: '정합 확인 메모' }).count()).toBe(1);
     await quit(reopened.app);
+  });
+
+  // 검증: NOTE-001. 창이 늘어도 렌더러 프로세스는 하나를 함께 쓴다(메모리 상한).
+  test('여러 메모 창이 렌더러 프로세스 하나를 함께 쓴다', async () => {
+    const { app, library } = await launch();
+    try {
+      for (let i = 0; i < 3; i += 1) {
+        await library.getByRole('button', { name: 'New' }).click();
+        await library.getByRole('menuitem', { name: /메모/ }).click();
+      }
+      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(4);
+      const renderers = await app.evaluate(({ BrowserWindow }) => new Set(BrowserWindow.getAllWindows().map((win) => win.webContents.getOSProcessId())).size);
+      expect(renderers).toBe(1);
+    } finally {
+      await quit(app);
+    }
+  });
+
+  test('메모 창에서 항상 위에 고정을 켜고 끌 수 있다', async () => {
+    const { app, library } = await launch();
+    try {
+      await library.getByRole('button', { name: 'New' }).click();
+      await library.getByRole('menuitem', { name: /메모/ }).click();
+      const editor = await windowWith(app, '.editor-screen');
+      const isPinned = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((win) => win.isAlwaysOnTop()));
+
+      expect(await isPinned()).toBe(false);
+      await editor.getByRole('button', { name: '더보기' }).click();
+      await editor.getByRole('menuitemcheckbox', { name: '항상 위에 고정' }).click();
+
+      await expect.poll(isPinned).toBe(true);
+      const pinnedClass = () => editor.locator('.editor-screen.is-pinned').count();
+      await expect.poll(pinnedClass).toBe(1);
+
+      await editor.getByRole('button', { name: '더보기' }).click();
+      const pinItem = editor.getByRole('menuitemcheckbox', { name: '항상 위에 고정' });
+      await expect.poll(() => pinItem.getAttribute('aria-checked')).toBe('true');
+      await pinItem.click();
+      await expect.poll(isPinned).toBe(false);
+      await expect.poll(pinnedClass).toBe(0);
+    } finally {
+      await quit(app);
+    }
   });
 
   // 검증: DATA-001, DATA-003. 파일 선택만 대신하고 나머지는 실제 IPC와 엔진으로 실행한다.

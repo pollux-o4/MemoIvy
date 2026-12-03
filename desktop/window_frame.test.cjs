@@ -14,14 +14,19 @@ function createHarness() {
       this.options = options;
       this.maximized = false;
       this.fullScreen = false;
+      this.alwaysOnTop = false;
+      this.alwaysOnTopLevel = null;
       this.sent = [];
       this.webContents = new EventEmitter();
       this.webContents.setWindowOpenHandler = () => {};
       this.webContents.isDestroyed = () => false;
       this.webContents.send = (channel, payload) => this.sent.push([channel, payload]);
     }
+    isDestroyed() { return false; }
     isMaximized() { return this.maximized; }
     isFullScreen() { return this.fullScreen; }
+    isAlwaysOnTop() { return this.alwaysOnTop; }
+    setAlwaysOnTop(flag, level) { this.alwaysOnTop = Boolean(flag); this.alwaysOnTopLevel = level; }
     loadURL() { return Promise.resolve(); }
   }
   return createWindowManager({
@@ -40,6 +45,8 @@ function createHarness() {
 
 test('Linux keeps transparent rounded windows; Windows and macOS use opaque snappable windows', () => {
   assert.deepEqual(windowChrome('linux', false), { transparent: true, backgroundColor: '#00000000' });
+  // XWayland처럼 투명 창을 못 그리는 표시 서버에서는 검은 외곽 대신 불투명 창을 쓴다.
+  assert.equal(windowChrome('linux', false, false).transparent, false);
   for (const platform of ['win32', 'darwin']) {
     assert.equal(windowChrome(platform, false).transparent, false, platform);
     assert.notEqual(windowChrome(platform, true).backgroundColor, windowChrome(platform, false).backgroundColor, platform);
@@ -64,5 +71,18 @@ test('main process pushes maximize and fullscreen changes as the window state', 
   assert.ok(win.sent.every(([, state]) => state.rounded === windowChrome(process.platform).transparent));
   assert.deepEqual(win.sent.map(([channel, state]) => [channel, state.maximized]), [
     ['memoivy:window-state', true], ['memoivy:window-state', false], ['memoivy:window-state', true],
+  ]);
+});
+
+test('toggleAlwaysOnTop switches floating pin state and broadcasts window state', () => {
+  const manager = createHarness();
+  const win = manager.createWindow('note', '49fcbca1-94f1-48bb-8f1d-8a2261d50bb4');
+  assert.equal(manager.windowState(win).alwaysOnTop, false);
+  assert.equal(manager.toggleAlwaysOnTop(win), true);
+  assert.equal(win.alwaysOnTopLevel, 'floating');
+  assert.equal(manager.toggleAlwaysOnTop(win), false);
+  assert.deepEqual(win.sent.map(([channel, state]) => [channel, state.alwaysOnTop]), [
+    ['memoivy:window-state', true],
+    ['memoivy:window-state', false],
   ]);
 });

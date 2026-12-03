@@ -2,10 +2,9 @@
 
 | 관심사 | 탐색 키 |
 |---|---|
-| 창 수명과 엔진 실행 | `desktop/main.cjs`의 `createWindow`·`requestWindowClose`·`launchEngine`·`doQuit` |
-| 창 역할·홈 교체·목록 복귀 규칙 | `desktop/window_policy.cjs`의 `roleOf`·`homeToReplace`·`shouldShowLibrary` (NOTE-001) |
-| 앱 경계 | `preload.cjs`, `ipc_validation.cjs`, `EngineTransport`, `external_links.cjs`; 엔진 오류 code·snapshot 복원은 `frontend/shared/desktop_errors.ts` |
-| 화면 자산 | `frontend/shared/assets/icons`, `Icon`, 화면별 CSS와 공통 `tokens.css` |
-| Linux 설치 | `integration/install.sh`, `launcher.c`, 데스크톱 파일 |
+| 창 수명·엔진 실행 | `desktop/main.cjs`, `window_manager.cjs` |
+| 창 역할·목록 복귀 규칙 | `desktop/window_policy.cjs` (NOTE-001) |
+| 실행 환경·시작 스위치 | `desktop/display_server.cjs` → `chromium_switches.cjs` (NOTE-001) |
+| 앱 경계 | `desktop/preload.cjs`·`ipc_validation.cjs`, `frontend/shared/desktop_errors.ts` |
 
 설치·갱신은 OPS-001, 창과 아이콘은 UI-001·UI-002를 따른다.

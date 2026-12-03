@@ -3,6 +3,9 @@
 const { randomUUID } = require('node:crypto');
 const { homeToReplace, shouldShowLibrary } = require('./window_policy.cjs');
 
+// 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
+const PIN_LEVEL = 'floating';
+
 /**
  * 다중 BrowserWindow 생명주기·홈 자리 교체·초안 저장(flush) 조율을 맡는 Mediator.
  */
@@ -141,7 +144,25 @@ function createWindowManager({
 
   /** 렌더러 창 장식이 따르는 상태(DesktopBridge.onWindowState). */
   function windowState(win) {
-    return { maximized: win.isMaximized() || win.isFullScreen(), rounded: windowChrome(platform).transparent };
+    return {
+      maximized: win.isMaximized() || win.isFullScreen(),
+      rounded: windowChrome(platform).transparent,
+      alwaysOnTop: typeof win.isAlwaysOnTop === 'function' ? win.isAlwaysOnTop() : false,
+    };
+  }
+
+  function emitWindowState(win) {
+    if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+      win.webContents.send('memoivy:window-state', windowState(win));
+    }
+  }
+
+  function toggleAlwaysOnTop(win) {
+    if (!win || win.isDestroyed()) return false;
+    const next = !win.isAlwaysOnTop();
+    win.setAlwaysOnTop(next, PIN_LEVEL);
+    emitWindowState(win);
+    return next;
   }
 
   function createWindow(kind = 'library', id) {
@@ -179,7 +200,7 @@ function createWindowManager({
       replaceOtherHome(key);
     });
     const sendWindowState = () => { if (!contents.isDestroyed()) contents.send('memoivy:window-state', windowState(win)); };
-    for (const name of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) win.on(name, sendWindowState);
+    for (const name of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'always-on-top-changed']) win.on(name, sendWindowState);
     win.webContents.on('will-navigate', (event, target) => {
       if (!isApprovedFrame(target)) {
         event.preventDefault();
@@ -248,6 +269,7 @@ function createWindowManager({
     ackFlush,
     flushAll: () => Promise.all([...windows].map((win) => flushRenderer(win))),
     windowState,
+    toggleAlwaysOnTop,
     focusPrimary,
     revealAll,
     hasWindows: () => windows.size > 0,

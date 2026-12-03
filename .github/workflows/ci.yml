@@ -23,6 +23,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: 커밋 메시지 규칙
+        run: node scripts/commit-policy.mjs --range origin/main..HEAD
       - uses: ./.github/actions/setup
         with:
           rust-components: rustfmt clippy

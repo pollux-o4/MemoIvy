@@ -11,6 +11,8 @@ const { isSafeExternal, openExternal } = require('./external_links.cjs');
 const { createEngineRuntime } = require('./engine_runtime.cjs');
 const { createWindowManager } = require('./window_manager.cjs');
 const { installIpc } = require('./ipc_router.cjs');
+const { displayServer } = require('./display_server.cjs');
+const { missingSwitches, toArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
 
 function overrideDataPath() {
   const override = process.env.MEMOIVY_DATA_DIR;
@@ -26,11 +28,20 @@ if (process.platform === 'linux') {
   app.setDesktopName('io.github.pollux_o4.MemoIvy.desktop');
   app.commandLine.appendSwitch('class', 'io.github.pollux_o4.MemoIvy');
 }
+// 시작 전에만 유효한 스위치가 빠졌으면 붙여서 한 번 재실행한다(창·단일 인스턴스 잠금 전).
+const display = displayServer(process.platform, process.env);
+const relaunchArgs = toArgs(missingSwitches(display.launchSwitches, process.argv));
+if (relaunchArgs.length > 0) {
+  app.relaunch({ args: [...process.argv.slice(1), ...relaunchArgs] });
+  app.exit(0);
+}
+applySwitches(app.commandLine, PROCESS_MODEL_SWITCHES, process.argv);
 const dataOverride = overrideDataPath();
 const snapDirectory = !dataOverride && process.platform === 'linux' ? snapDataDirectory(process.env) : undefined;
 const profileDirectory = dataOverride ?? snapDirectory;
 if (profileDirectory) app.setPath('userData', path.join(profileDirectory, 'electron-profile'));
-const gotLock = app.requestSingleInstanceLock();
+// 재실행으로 넘기는 프로세스는 잠금을 잡지 않고 끝나며, 아래 앱 시작도 건너뛴다.
+const gotLock = relaunchArgs.length === 0 && app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 
 // 개발 렌더러 주소. 이미 쓰는 dev 서버와 겹치지 않게 검수용 포트로 바꿀 수 있다.
@@ -98,7 +109,7 @@ windowManager = createWindowManager({
   BrowserWindow,
   nativeTheme,
   windowKinds,
-  windowChrome,
+  windowChrome: (platform, dark) => windowChrome(platform, dark, display.transparentWindows),
   preloadPath: path.join(__dirname, 'preload.cjs'),
   isPackaged: app.isPackaged,
   rendererTarget,

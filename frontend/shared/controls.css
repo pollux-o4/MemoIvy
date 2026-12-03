@@ -60,11 +60,12 @@
 /* 글자 칸만 남은 폭을 채운다. 빈 span(색 점 같은 장식)은 제 크기를 지킨다. */
 .menu-row > :not(svg, :empty):first-of-type, .menu-row > span:not(:empty) { flex: 1; }
 .menu-row svg { flex: none; }
+.menu-row > span, .menu-hint { white-space: nowrap; }
 .menu-row.destructive { color: var(--memoivy-danger); }
 .menu-row.destructive:hover, .menu-row.destructive:focus-visible { color: #fff; background: var(--memoivy-danger-fill); }
 .menu-row[aria-checked="true"] { color: var(--memoivy-accent); background: color-mix(in srgb, var(--memoivy-accent) 13%, transparent); }
 .menu-row[aria-checked="true"]:hover { color: var(--memoivy-on-accent); background: var(--memoivy-accent); }
-.menu-hint { color: var(--memoivy-muted); font: inherit; font-size: .9em; }
+.menu-hint { margin-left: 12px; color: var(--memoivy-muted); font: inherit; font-size: .9em; }
 .menu-row:hover .menu-hint, .menu-row:focus-visible .menu-hint { color: color-mix(in srgb, var(--memoivy-on-accent) 78%, transparent); }
 .menu-divider { height: 1px; margin: 4px 8px; border: 0; background: var(--memoivy-hairline); }
 /* GTK .swatch */

@@ -1,0 +1,22 @@
+# 생성 파일: 직접 고치지 말고 issue-forms 원본을 고친 뒤 build.py를 실행하세요.
+title: '[Q&A] '
+body:
+- type: markdown
+  attributes:
+    value: 궁금한 점을 편하게 물어봐 주세요. / Feel free to ask anything.
+- type: textarea
+  id: question
+  attributes:
+    label: 무엇이 궁금하세요? / What would you like to know?
+    placeholder: 예) 메모를 다른 컴퓨터로 옮기려면 어떻게 하나요? / e.g. How do I move my notes to another computer?
+  validations:
+    required: true
+- type: textarea
+  id: tried
+  attributes:
+    label: 지금까지 해 본 것 / What you've tried so far (선택 / optional)
+- type: input
+  id: version
+  attributes:
+    label: 앱 버전 / App version (선택 / optional)
+    description: 앱의 '정보' 메뉴에서 볼 수 있어요. 모르면 비워 두셔도 돼요. / You can find it in the app's About menu. Leave it blank if you're not sure.

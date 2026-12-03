@@ -1,4 +1,4 @@
-import type { DesktopBridge, EngineEvent, EngineResult, Note, Snapshot } from './engine_contract';
+import type { DesktopBridge, EngineEvent, EngineResult, Note, Snapshot, WindowState } from './engine_contract';
 import { emptyCanvas } from './model';
 import visualFixture from '../../fixtures/visual-notebook.json';
 
@@ -18,9 +18,12 @@ const patchCanvas = (notes: Note[], patches: CanvasPatch[]) => {
 
 export function createMockBridge(initial?: Snapshot): DesktopBridge {
   let snapshot: Snapshot = initial ?? { notes: structuredClone(sampleNotes), assets: [], revision: 1, savedRevision: 1, preferences: { expandedProjects: [], expandedNotes: [], navigation: {}, autoPrune: false } };
+  let windowState: WindowState = { maximized: false, rounded: true, alwaysOnTop: false };
   const listeners = new Set<(event: EngineEvent) => void>();
+  const windowStateListeners = new Set<(state: WindowState) => void>();
   const assetData = new Map<string, { data: string; mime: string }>();
   const publish = () => { for (const listener of listeners) listener({ version: 1, event: 'snapshot', snapshot: structuredClone(snapshot) }); };
+  const publishWindowState = () => { for (const listener of windowStateListeners) listener({ ...windowState }); };
   const update = (mutate: () => EngineResult): EngineResult => {
     const result = mutate();
     snapshot = { ...snapshot, revision: snapshot.revision + 1, savedRevision: snapshot.revision + 1 };
@@ -99,9 +102,25 @@ export function createMockBridge(initial?: Snapshot): DesktopBridge {
     async openWindow(kind, id) { window.dispatchEvent(new CustomEvent('memoivy:preview-window', { detail: { kind, id } })); },
     async openExternal(url) { console.info('[mock] open external', url); },
     async importLegacy() { return null; },
-    windowAction(action) { console.info('[mock] window action', action); },
+    windowAction(action) {
+      if (action === 'toggle-always-on-top') {
+        windowState = { ...windowState, alwaysOnTop: !windowState.alwaysOnTop };
+        publishWindowState();
+        return;
+      }
+      if (action === 'maximize') {
+        windowState = { ...windowState, maximized: !windowState.maximized };
+        publishWindowState();
+        return;
+      }
+      console.info('[mock] window action', action);
+    },
     onFlush() { return () => undefined; },
-    onWindowState(listener) { listener({ maximized: false, rounded: true }); return () => undefined; },
+    onWindowState(listener) {
+      windowStateListeners.add(listener);
+      listener({ ...windowState });
+      return () => windowStateListeners.delete(listener);
+    },
   };
   return bridge;
 }

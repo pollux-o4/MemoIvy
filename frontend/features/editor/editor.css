@@ -13,7 +13,9 @@
 .editor-tools { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
 .editor-topbar .window-controls button,.editor-topbar .icon-button { color: var(--note-muted); }
 .editor-topbar .window-controls button:hover,.editor-topbar .icon-button:hover { color: var(--note-text); background: color-mix(in srgb,var(--note-text) 8%,transparent); }
-.editor-title { color: var(--note-text); font-size: 13px; font-weight: 600; }
+.editor-screen .editor-title { position: relative; overflow: visible; display: inline-flex; align-items: center; color: var(--note-text); font-size: 13px; font-weight: 600; line-height: 1; }
+/* 고정 표시: 제목 왼쪽 위 손그림 별. 모양은 pen-star.svg, 색은 메모 강조색 */
+.editor-screen.is-pinned .editor-title::before { content: ""; position: absolute; left: -14px; top: -8px; width: 16px; height: 15px; rotate: 10deg; scale: -1 1; pointer-events: none; background: var(--note-accent); mask: url("../../shared/assets/marks/pen-star.svg") center/contain no-repeat; }
 .editor-tools .menu-popover { top: 38px; }
 .editor-content { flex: 1; min-height: 0; overflow: auto; }
 .editor-status { min-height: 22px; display: flex; justify-content: flex-start; align-items: center; gap: 8px; padding: 2px 20px 5px; color: var(--note-muted); font-size: 10px; }

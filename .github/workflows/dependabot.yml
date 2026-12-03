@@ -1,0 +1,46 @@
+name: dependabot
+# Dependabot PR 정리: minor·patch는 dev 필수 체크(ADR-0015) 통과 시 자동 squash 병합, major는 수동 검토.
+# 열린 PR이 없는 dependabot/* 브랜치는 지운다(저장소 자동 삭제는 dev 보호를 위해 끈다, ADR-0014).
+# 자동 병합은 GITHUB_TOKEN으로 일어나 closed 이벤트가 워크플로를 깨우지 않으므로 주기 정리로 보완한다.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v2
+      - if: steps.meta.outputs.update-type != 'version-update:semver-major'
+        run: gh pr merge --auto --squash "$PR"
+        env:
+          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  cleanup:
+    if: github.event_name != 'pull_request' || github.event.action == 'closed'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - run: |
+          open=$(gh pr list -R "$REPO" --state open --limit 200 --json headRefName --jq '.[].headRefName')
+          gh api "repos/$REPO/branches" --paginate --jq '.[].name | select(startswith("dependabot/"))' |
+          while read -r branch; do
+            grep -qxF "$branch" <<<"$open" && continue
+            gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" && echo "삭제: $branch"
+          done
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

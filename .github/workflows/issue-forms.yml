@@ -1,0 +1,18 @@
+name: issue-forms
+# 생성 폼이 공용 원본(pollux-o4/.github main) + 오버레이와 일치하는지 검사한다. 공용 원본 변경은 주간 실행에서 잡는다.
+on:
+  push:
+    branches: [dev]
+    paths: [".github/issue-forms.yml", ".github/ISSUE_TEMPLATE/**", ".github/DISCUSSION_TEMPLATE/**"]
+  pull_request:
+    paths: [".github/issue-forms.yml", ".github/ISSUE_TEMPLATE/**", ".github/DISCUSSION_TEMPLATE/**"]
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: pollux-o4/.github/.github/workflows/issue-forms-check.yml@main

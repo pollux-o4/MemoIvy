@@ -16,8 +16,8 @@ export interface EngineRequest { version: 1; id: string; op: string; params?: Re
 /** @public Rust 엔진과 맞춰 보는 프로토콜 형태 */
 export interface EngineResponse { version: 1; id: string; result?: EngineResult; error?: EngineError }
 export interface EngineEvent { version: 1; event: 'snapshot' | 'error'; snapshot?: Snapshot; error?: EngineError }
-/** 메인 프로세스가 정한 창 상태: maximized는 maximize·fullscreen 이벤트, rounded는 window_chrome 플랫폼 정책이 단일 출처다. */
-export type WindowState = { maximized: boolean; rounded: boolean };
+/** 메인 프로세스가 정한 창 상태: maximized는 maximize·fullscreen 이벤트, rounded는 window_chrome 플랫폼 정책, alwaysOnTop은 창 고정 상태가 단일 출처다. */
+export type WindowState = { maximized: boolean; rounded: boolean; alwaysOnTop: boolean };
 
 export interface DesktopBridge {
   request(op: string, params?: Record<string, unknown>): Promise<EngineResult>;
@@ -26,7 +26,7 @@ export interface DesktopBridge {
   openWindow(kind: 'library' | 'canvas' | 'files' | 'settings' | 'help', id?: string): Promise<void>;
   openExternal(url: string): Promise<void>;
   importLegacy(): Promise<EngineResult | null>;
-  windowAction(action: 'minimize' | 'maximize' | 'close'): void;
+  windowAction(action: 'minimize' | 'maximize' | 'close' | 'toggle-always-on-top'): void;
   onFlush(listener: () => Promise<void>): () => void;
   /** 구독 즉시 현재 상태를 한 번 받고, 바뀔 때마다 다시 받는다. */
   onWindowState(listener: (state: WindowState) => void): () => void;
