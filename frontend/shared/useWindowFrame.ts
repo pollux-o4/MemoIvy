@@ -21,5 +21,11 @@ export function useWindowFrame(bridge: Pick<DesktopBridge, 'onWindowState'>): st
     window.addEventListener('blur', blur);
     return () => { window.removeEventListener('focus', focus); window.removeEventListener('blur', blur); };
   }, []);
-  return `${focused ? '' : ' is-backdrop'}${state.maximized ? ' is-maximized' : ''}${state.rounded ? '' : ' is-square-frame'}`;
+  return windowFrameClass(focused, state);
+}
+
+/** 창 상태 → 프레임 클래스. 둥근 창이 최대화되지 않았을 때만 그림자 여백을 직접 그린다(is-floating-frame). */
+export function windowFrameClass(focused: boolean, { maximized, rounded }: Pick<WindowState, 'maximized' | 'rounded'>): string {
+  const floating = rounded && !maximized;
+  return `${focused ? '' : ' is-backdrop'}${maximized ? ' is-maximized' : ''}${rounded ? '' : ' is-square-frame'}${floating ? ' is-floating-frame' : ''}`;
 }
