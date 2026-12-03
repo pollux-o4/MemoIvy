@@ -4,13 +4,14 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { issuesToClose } from './commit-policy.mjs';
-import { gh, mergedReleasePr } from './lib/release-pr.mjs';
+import { gh, mergedReleasePr, prCommitMessages } from './lib/release-pr.mjs';
 
 function main() {
   const { GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, TAG: tag } = process.env;
-  const pr = mergedReleasePr(repo, sha);
-  if (!pr) return console.log('병합 PR이 없어 해소할 이슈를 찾지 않는다');
-  const messages = gh(`repos/${repo}/pulls/${pr.number}/commits?per_page=100`).map((c) => c.commit.message);
+  const found = mergedReleasePr(repo, sha);
+  if (!found) return console.log('병합 PR이 없어 해소할 이슈를 찾지 않는다');
+  const pr = gh(`repos/${repo}/pulls/${found.number}`);
+  const messages = prCommitMessages(repo, pr);
   const issues = issuesToClose(messages);
   for (const issue of issues) {
     const state = JSON.parse(execFileSync('gh', ['issue', 'view', String(issue), '--repo', repo, '--json', 'state'], { encoding: 'utf8' })).state;
