@@ -84,16 +84,6 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     await quit(reopened.app);
   });
 
-  // 검증: NOTE-001. Wayland 세션이면 명령줄 지정 없이도 XWayland(x11)로 실행해 창 고정을 보장한다.
-  test('Wayland 세션은 XWayland로 실행된다', async () => {
-    const { app } = await launch(dataDir, { args: [], env: { XDG_SESSION_TYPE: 'wayland' } });
-    try {
-      expect(await app.evaluate(({ app: electronApp }) => electronApp.commandLine.getSwitchValue('ozone-platform'))).toBe('x11');
-    } finally {
-      await quit(app);
-    }
-  });
-
   // 검증: NOTE-001. 창이 늘어도 렌더러 프로세스는 하나를 함께 쓴다(메모리 상한).
   test('여러 메모 창이 렌더러 프로세스 하나를 함께 쓴다', async () => {
     const { app, library } = await launch();

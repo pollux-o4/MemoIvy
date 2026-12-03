@@ -2,43 +2,32 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { chromiumSwitches, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
-const { displayServer } = require('./display_server.cjs');
+const { launchArgs, missingLaunchArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
 
-function fakeCommandLine() {
+const wayland = { XDG_SESSION_TYPE: 'wayland' };
+
+test('Linux Wayland는 XWayland 시작 인자를 낸다', () => {
+  assert.deepEqual(launchArgs('linux', wayland), ['--ozone-platform=x11']);
+  assert.deepEqual(launchArgs('win32', wayland), []);
+  assert.deepEqual(launchArgs('linux', { XDG_SESSION_TYPE: 'x11' }), []);
+});
+
+test('argv에 빠진 시작 인자만 재실행 대상으로 낸다', () => {
+  assert.deepEqual(missingLaunchArgs('linux', wayland, ['electron', '.']), ['--ozone-platform=x11']);
+  assert.deepEqual(missingLaunchArgs('linux', wayland, ['electron', '--ozone-platform=x11', '.']), []);
+  assert.deepEqual(missingLaunchArgs('linux', wayland, ['electron', '--ozone-platform', 'wayland']), []);
+  assert.deepEqual(missingLaunchArgs('win32', {}, ['MemoIvy.exe']), []);
+});
+
+test('실행기가 launchArgs를 붙이면 재실행하지 않는다', () => {
+  const argv = ['electron', ...launchArgs('linux', wayland), '.'];
+  assert.deepEqual(missingLaunchArgs('linux', wayland, argv), []);
+});
+
+test('실행 중 스위치는 argv에 없을 때만 넣는다', () => {
   const calls = [];
-  // Electron이 Wayland 세션에서 스스로 채운 값을 흉내 낸다. 판단은 argv로만 해야 한다.
-  return { calls, hasSwitch: () => true, appendSwitch(key, value) { calls.push([key, value]); } };
-}
-
-test('모든 플랫폼에서 렌더러를 출처별로 공유한다', () => {
-  for (const platform of ['win32', 'darwin', 'linux']) {
-    assert.deepEqual(chromiumSwitches(platform, {}).slice(-PROCESS_MODEL_SWITCHES.length), PROCESS_MODEL_SWITCHES);
-  }
-});
-
-test('Linux Wayland는 표시 서버 스위치를 함께 낸다', () => {
-  assert.deepEqual(chromiumSwitches('linux', { XDG_SESSION_TYPE: 'wayland' })[0], ['ozone-platform', 'x11']);
-});
-
-const wayland = displayServer('linux', { XDG_SESSION_TYPE: 'wayland' });
-
-test('명령줄에 지정이 없으면 Electron 기본값을 ozone-platform=x11로 덮어쓴다', () => {
-  const commandLine = fakeCommandLine();
-  applySwitches(commandLine, wayland.switches, ['electron', '.']);
-  assert.deepEqual(commandLine.calls, [['ozone-platform', 'x11']]);
-});
-
-test('사용자가 명령줄로 준 ozone-platform은 덮어쓰지 않는다', () => {
-  for (const argv of [['electron', '--ozone-platform=wayland', '.'], ['electron', '--ozone-platform', 'wayland']]) {
-    const commandLine = fakeCommandLine();
-    applySwitches(commandLine, wayland.switches, argv);
-    assert.deepEqual(commandLine.calls, []);
-  }
-});
-
-test('적용할 스위치가 없으면 아무것도 추가하지 않는다', () => {
-  const commandLine = fakeCommandLine();
-  applySwitches(commandLine, [], ['electron', '.']);
-  assert.deepEqual(commandLine.calls, []);
+  const commandLine = { appendSwitch: (key, value) => calls.push([key, value]) };
+  applySwitches(commandLine, PROCESS_MODEL_SWITCHES, ['electron', '.']);
+  applySwitches(commandLine, PROCESS_MODEL_SWITCHES, ['electron', '--process-per-site', '.']);
+  assert.deepEqual(calls, [['process-per-site', '']]);
 });

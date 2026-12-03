@@ -1,12 +1,13 @@
 'use strict';
-// 표시 서버 정책 SSoT: 실행 환경별 Chromium 스위치와 창 고정(항상 위) 수준을 한 곳에서 정한다(NOTE-001).
+// 표시 서버 정책 SSoT: 실행 환경별 시작 스위치와 창 고정(항상 위) 수준을 한 곳에서 정한다(NOTE-001).
 // Wayland(xdg-shell)에는 항상 위 개념이 없어, Linux Wayland 세션은 XWayland(x11)로 실행해 고정을 보장한다.
+// ozone-platform은 프로세스 시작 전에만 정해진다. 실행 중 appendSwitch로 넣으면 메인은 Wayland, GPU 프로세스만 X11로 떠 GPU가 죽는다.
 
 const PIN_LEVEL = 'floating';
 
 const STRATEGIES = {
-  native: { name: 'native', switches: [], pinLevel: PIN_LEVEL },
-  xwayland: { name: 'xwayland', switches: [['ozone-platform', 'x11']], pinLevel: PIN_LEVEL },
+  native: { name: 'native', launchSwitches: [], pinLevel: PIN_LEVEL },
+  xwayland: { name: 'xwayland', launchSwitches: [['ozone-platform', 'x11']], pinLevel: PIN_LEVEL },
 };
 
 function isWaylandSession(env) {

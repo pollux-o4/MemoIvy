@@ -9,20 +9,20 @@ test('macOS와 Windows는 네이티브', () => {
   for (const platform of ['win32', 'darwin']) {
     const strategy = displayServer(platform, { WAYLAND_DISPLAY: 'wayland-0' });
     assert.equal(strategy.name, 'native');
-    assert.deepEqual(strategy.switches, []);
+    assert.deepEqual(strategy.launchSwitches, []);
   }
 });
 
 test('X11 Linux 세션은 네이티브', () => {
   const strategy = displayServer('linux', { XDG_SESSION_TYPE: 'x11' });
   assert.equal(strategy.name, 'native');
-  assert.deepEqual(strategy.switches, []);
+  assert.deepEqual(strategy.launchSwitches, []);
 });
 
 test('Wayland Linux 세션은 XWayland', () => {
   const byType = displayServer('linux', { XDG_SESSION_TYPE: 'wayland' });
   assert.equal(byType.name, 'xwayland');
-  assert.deepEqual(byType.switches, [['ozone-platform', 'x11']]);
+  assert.deepEqual(byType.launchSwitches, [['ozone-platform', 'x11']]);
 
   const byDisplay = displayServer('linux', { WAYLAND_DISPLAY: 'wayland-0' });
   assert.equal(byDisplay.name, 'xwayland');
@@ -31,7 +31,7 @@ test('Wayland Linux 세션은 XWayland', () => {
 test('MEMOIVY_NATIVE_WAYLAND=1이면 Wayland에서도 네이티브', () => {
   const strategy = displayServer('linux', { XDG_SESSION_TYPE: 'wayland', MEMOIVY_NATIVE_WAYLAND: '1' });
   assert.equal(strategy.name, 'native');
-  assert.deepEqual(strategy.switches, []);
+  assert.deepEqual(strategy.launchSwitches, []);
 });
 
 test('두 전략 모두 고정 수준은 PIN_LEVEL', () => {
