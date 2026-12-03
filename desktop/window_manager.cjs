@@ -2,7 +2,6 @@
 
 const { randomUUID } = require('node:crypto');
 const { homeToReplace, shouldShowLibrary } = require('./window_policy.cjs');
-const { windowSize } = require('./window_chrome.cjs');
 
 // 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
 const PIN_LEVEL = 'floating';
@@ -14,8 +13,7 @@ function createWindowManager({
   BrowserWindow,
   nativeTheme,
   windowKinds,
-  windowChrome,
-  platform = process.platform,
+  windowFrame,
   preloadPath,
   isPackaged,
   rendererTarget,
@@ -147,7 +145,7 @@ function createWindowManager({
   function windowState(win) {
     return {
       maximized: win.isMaximized() || win.isFullScreen(),
-      rounded: windowChrome(platform).transparent,
+      rounded: windowFrame.rounded,
       alwaysOnTop: typeof win.isAlwaysOnTop === 'function' ? win.isAlwaysOnTop() : false,
     };
   }
@@ -176,11 +174,9 @@ function createWindowManager({
       replaceOtherHome(key);
       return existing;
     }
-    const chrome = windowChrome(platform, nativeTheme.shouldUseDarkColors);
     const win = new BrowserWindow({
-      ...windowSize(windowKinds[kind], chrome),
+      ...windowFrame.options(windowKinds[kind], nativeTheme.shouldUseDarkColors),
       frame: false,
-      ...chrome,
       show: false,
       webPreferences: {
         preload: preloadPath,
@@ -199,8 +195,7 @@ function createWindowManager({
     windowByKey.set(key, win);
     win.once('ready-to-show', () => {
       win.show();
-      // 렌더러를 공유(process-per-site)하는 두 번째 창부터 투명 영역이 검게 칠해진다(Linux X11·XWayland 실측). 표시 후 다시 지정하면 투명해진다.
-      if (chrome.transparent) win.setBackgroundColor(chrome.backgroundColor);
+      windowFrame.afterShow(win);
       replaceOtherHome(key);
     });
     const sendWindowState = () => { if (!contents.isDestroyed()) contents.send('memoivy:window-state', windowState(win)); };

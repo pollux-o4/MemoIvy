@@ -4,10 +4,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { createWindowManager } = require('./window_manager.cjs');
-const { windowChrome, windowSize, SHADOW_INSET } = require('./window_chrome.cjs');
+const { windowFrame, SHADOW_INSET } = require('./window_chrome.cjs');
 const windowKinds = require('./window_kinds.json');
 
-function createHarness() {
+function createHarness(frame = windowFrame(process.platform)) {
   class FakeWindow extends EventEmitter {
     constructor(options) {
       super();
@@ -35,7 +35,7 @@ function createHarness() {
     BrowserWindow: FakeWindow,
     nativeTheme: { shouldUseDarkColors: false },
     windowKinds,
-    windowChrome,
+    windowFrame: frame,
     preloadPath: 'preload.cjs',
     isPackaged: true,
     rendererTarget: (kind, id) => `file:///index.html?window=${kind}${id ? `&id=${id}` : ''}`,
@@ -45,41 +45,51 @@ function createHarness() {
   });
 }
 
+const NOTE_ID = '49fcbca1-94f1-48bb-8f1d-8a2261d50bb4';
+const LINUX = windowFrame('linux');
+const OPAQUE_PLATFORMS = ['win32', 'darwin'];
+
 test('Linux keeps transparent rounded windows; Windows and macOS use opaque snappable windows', () => {
-  assert.deepEqual(windowChrome('linux', false), { transparent: true, backgroundColor: '#00000000' });
-  for (const platform of ['win32', 'darwin']) {
-    assert.equal(windowChrome(platform, false).transparent, false, platform);
-    assert.notEqual(windowChrome(platform, true).backgroundColor, windowChrome(platform, false).backgroundColor, platform);
+  assert.equal(LINUX.rounded, true);
+  assert.equal(LINUX.options(windowKinds.note).transparent, true);
+  for (const platform of OPAQUE_PLATFORMS) {
+    const frame = windowFrame(platform);
+    assert.equal(frame.rounded, false, platform);
+    assert.equal(frame.options(windowKinds.note).transparent, false, platform);
+    assert.notEqual(frame.options(windowKinds.note, true).backgroundColor, frame.options(windowKinds.note, false).backgroundColor, platform);
   }
 });
 
-test('every window kind takes its chrome from the platform policy and disables spellcheck', () => {
-  const manager = createHarness();
-  for (const kind of Object.keys(windowKinds)) {
-    const win = manager.createWindow(kind, kind === 'note' ? '49fcbca1-94f1-48bb-8f1d-8a2261d50bb4' : undefined);
-    assert.deepEqual({ transparent: win.options.transparent, backgroundColor: win.options.backgroundColor }, windowChrome(process.platform, false), kind);
-    assert.equal(win.options.webPreferences.spellcheck, false, kind);
+test('every window kind takes its frame options from the injected frame and disables spellcheck', () => {
+  for (const frame of [LINUX, windowFrame('win32')]) {
+    const manager = createHarness(frame);
+    for (const kind of Object.keys(windowKinds)) {
+      const win = manager.createWindow(kind, kind === 'note' ? NOTE_ID : undefined);
+      const expected = frame.options(windowKinds[kind], false);
+      for (const key of Object.keys(expected)) assert.equal(win.options[key], expected[key], `${kind}.${key}`);
+      assert.equal(win.options.webPreferences.spellcheck, false, kind);
+    }
   }
 });
 
-test('transparent windows grow by the shadow inset that app.css paints in', () => {
+test('transparent frame grows by the shadow inset that app.css paints in; opaque frame keeps the content size', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'frontend', 'app', 'app.css'), 'utf8');
   assert.match(css, new RegExp(`--memoivy-frame-inset: ${SHADOW_INSET}px;`));
   const size = windowKinds.note;
-  assert.deepEqual(windowSize(size, { transparent: false }), size);
-  assert.deepEqual(windowSize(size, { transparent: true }), {
-    width: size.width + 2 * SHADOW_INSET, height: size.height + 2 * SHADOW_INSET,
-    minWidth: size.minWidth + 2 * SHADOW_INSET, minHeight: size.minHeight + 2 * SHADOW_INSET,
-  });
+  const pad = 2 * SHADOW_INSET;
+  const { width, height, minWidth, minHeight } = LINUX.options(size);
+  assert.deepEqual({ width, height, minWidth, minHeight }, { width: size.width + pad, height: size.height + pad, minWidth: size.minWidth + pad, minHeight: size.minHeight + pad });
+  const opaque = windowFrame('win32').options(size);
+  assert.deepEqual({ width: opaque.width, height: opaque.height, minWidth: opaque.minWidth, minHeight: opaque.minHeight }, size);
 });
 
-test('transparent windows reapply their transparent background after showing', () => {
-  const manager = createHarness();
-  const win = manager.createWindow('settings');
-  win.emit('ready-to-show');
-  assert.equal(win.shown, true);
-  const chrome = windowChrome(process.platform, false);
-  assert.deepEqual(win.backgroundColors ?? [], chrome.transparent ? [chrome.backgroundColor] : []);
+test('only the transparent frame reapplies its background after showing', () => {
+  for (const [frame, expected] of [[LINUX, ['#00000000']], [windowFrame('win32'), []]]) {
+    const win = createHarness(frame).createWindow('settings');
+    win.emit('ready-to-show');
+    assert.equal(win.shown, true);
+    assert.deepEqual(win.backgroundColors ?? [], expected);
+  }
 });
 
 test('main process pushes maximize and fullscreen changes as the window state', () => {
@@ -88,7 +98,7 @@ test('main process pushes maximize and fullscreen changes as the window state', 
   win.maximized = true; win.emit('maximize');
   win.maximized = false; win.emit('unmaximize');
   win.fullScreen = true; win.emit('enter-full-screen');
-  assert.ok(win.sent.every(([, state]) => state.rounded === windowChrome(process.platform).transparent));
+  assert.ok(win.sent.every(([, state]) => state.rounded === windowFrame(process.platform).rounded));
   assert.deepEqual(win.sent.map(([channel, state]) => [channel, state.maximized]), [
     ['memoivy:window-state', true], ['memoivy:window-state', false], ['memoivy:window-state', true],
   ]);
@@ -96,7 +106,7 @@ test('main process pushes maximize and fullscreen changes as the window state', 
 
 test('toggleAlwaysOnTop switches floating pin state and broadcasts window state', () => {
   const manager = createHarness();
-  const win = manager.createWindow('note', '49fcbca1-94f1-48bb-8f1d-8a2261d50bb4');
+  const win = manager.createWindow('note', NOTE_ID);
   assert.equal(manager.windowState(win).alwaysOnTop, false);
   assert.equal(manager.toggleAlwaysOnTop(win), true);
   assert.equal(win.alwaysOnTopLevel, 'floating');
