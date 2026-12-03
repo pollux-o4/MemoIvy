@@ -39,3 +39,9 @@ test('두 전략 모두 고정 수준은 PIN_LEVEL', () => {
   assert.equal(displayServer('darwin', {}).pinLevel, PIN_LEVEL);
   assert.equal(PIN_LEVEL, 'floating');
 });
+
+test('XWayland만 투명 창을 끈다', () => {
+  assert.equal(displayServer('linux', { XDG_SESSION_TYPE: 'wayland' }).transparentWindows, false);
+  assert.equal(displayServer('linux', { XDG_SESSION_TYPE: 'x11' }).transparentWindows, true);
+  assert.equal(displayServer('win32', {}).transparentWindows, true);
+});

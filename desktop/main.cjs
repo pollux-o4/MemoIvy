@@ -11,6 +11,7 @@ const { isSafeExternal, openExternal } = require('./external_links.cjs');
 const { createEngineRuntime } = require('./engine_runtime.cjs');
 const { createWindowManager } = require('./window_manager.cjs');
 const { installIpc } = require('./ipc_router.cjs');
+const { displayServer } = require('./display_server.cjs');
 const { missingLaunchArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
 
 function overrideDataPath() {
@@ -107,7 +108,7 @@ windowManager = createWindowManager({
   BrowserWindow,
   nativeTheme,
   windowKinds,
-  windowChrome,
+  windowChrome: (platform, dark) => windowChrome(platform, dark, displayServer(process.platform, process.env).transparentWindows),
   preloadPath: path.join(__dirname, 'preload.cjs'),
   isPackaged: app.isPackaged,
   rendererTarget,
