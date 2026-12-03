@@ -1,10 +1,12 @@
 'use strict';
-// Chromium 스위치 SSoT: 시작 전에만 유효한 스위치(표시 서버)와 실행 중 넣어도 되는 스위치(렌더러 프로세스 모델)를 나눠 적용한다.
+// Chromium 스위치 SSoT: 시작 전에만 유효한 스위치(표시 서버)와 실행 중 넣어도 되는 스위치(프로세스 모델)를 나눠 적용한다.
 
 // 렌더러 프로세스 모델: 모든 창이 같은 출처라 process-per-site로 렌더러 하나를 함께 쓴다.
 // 창마다 렌더러가 하나씩 늘던 메모리를 상수로 묶는다. 렌더러가 죽으면 모든 창이 함께 다시 불러와야 하나, 데이터는 엔진 프로세스가 지킨다.
 // renderer-process-limit은 BrowserWindow마다 새 BrowsingInstance가 생겨 재사용되지 않았다(e2e로 확인).
-const PROCESS_MODEL_SWITCHES = [['process-per-site', '']];
+// 네트워크 서비스: 앱은 로컬 렌더러만 불러 네트워크가 거의 없으므로 별도 유틸리티 프로세스 대신 메인 프로세스에서 돌린다(창 4개 기준 PSS 304→286MB 실측).
+// in-process-gpu는 약 5MB 절감에 그치고 GPU 장애가 메인을 함께 죽여 쓰지 않는다.
+const PROCESS_MODEL_SWITCHES = [['process-per-site', ''], ['enable-features', 'NetworkServiceInProcess2']];
 
 function hasFlag(argv, key) {
   const flag = `--${key}`;
