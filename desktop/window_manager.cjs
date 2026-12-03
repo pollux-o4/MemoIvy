@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { homeToReplace, shouldShowLibrary } = require('./window_policy.cjs');
+const { PIN_LEVEL } = require('./display_server.cjs');
 
 /**
  * 다중 BrowserWindow 생명주기·홈 자리 교체·초안 저장(flush) 조율을 맡는 Mediator.
@@ -157,7 +158,7 @@ function createWindowManager({
   function toggleAlwaysOnTop(win) {
     if (!win || win.isDestroyed()) return false;
     const next = !win.isAlwaysOnTop();
-    win.setAlwaysOnTop(next, 'floating');
+    win.setAlwaysOnTop(next, PIN_LEVEL);
     emitWindowState(win);
     return next;
   }
