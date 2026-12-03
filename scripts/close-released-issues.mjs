@@ -1,18 +1,17 @@
 #!/usr/bin/env node
-// 출시 공개 뒤 이슈 해소(OPS-005): 출시 커밋의 병합 PR 커밋에서 `Closes: #N`을 모아 해당 이슈를 출시 버전과 함께 닫는다.
-// squash 병합은 dev 커밋 메시지를 main에 남기지 않으므로 PR 커밋 목록을 근거로 쓴다.
+// 출시 공개 뒤 이슈 해소(OPS-005): 이번 출시분 커밋(이전 출시 PR 머리..이번 출시 PR 머리)에서 `Closes: #N`을 모아 해당 이슈를 출시 버전과 함께 닫는다.
+// squash 병합은 dev 커밋 메시지를 main에 남기지 않으므로 dev git 이력을 근거로 쓴다.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { issuesToClose } from './commit-policy.mjs';
-import { gh, mergedReleasePr, prCommitMessages } from './lib/release-pr.mjs';
+import { commitMessages, ensurePrHead, mergedReleasePr, previousReleaseBase } from './lib/release-pr.mjs';
 
 function main() {
   const { GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, TAG: tag } = process.env;
-  const found = mergedReleasePr(repo, sha);
-  if (!found) return console.log('병합 PR이 없어 해소할 이슈를 찾지 않는다');
-  const pr = gh(`repos/${repo}/pulls/${found.number}`);
-  const messages = prCommitMessages(repo, pr);
-  const issues = issuesToClose(messages);
+  const pr = mergedReleasePr(repo, sha);
+  if (!pr) return console.log('병합 PR이 없어 해소할 이슈를 찾지 않는다');
+  ensurePrHead(pr);
+  const issues = issuesToClose(commitMessages(previousReleaseBase(repo, sha), pr.head.sha));
   for (const issue of issues) {
     const state = JSON.parse(execFileSync('gh', ['issue', 'view', String(issue), '--repo', repo, '--json', 'state'], { encoding: 'utf8' })).state;
     if (state !== 'OPEN') continue;
