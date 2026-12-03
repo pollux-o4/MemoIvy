@@ -28,6 +28,8 @@ function createHarness() {
     isAlwaysOnTop() { return this.alwaysOnTop; }
     setAlwaysOnTop(flag, level) { this.alwaysOnTop = Boolean(flag); this.alwaysOnTopLevel = level; }
     loadURL() { return Promise.resolve(); }
+    show() { this.shown = true; }
+    setBackgroundColor(color) { this.backgroundColors = [...(this.backgroundColors ?? []), color]; }
   }
   return createWindowManager({
     BrowserWindow: FakeWindow,
@@ -45,8 +47,6 @@ function createHarness() {
 
 test('Linux keeps transparent rounded windows; Windows and macOS use opaque snappable windows', () => {
   assert.deepEqual(windowChrome('linux', false), { transparent: true, backgroundColor: '#00000000' });
-  // XWayland처럼 투명 창을 못 그리는 표시 서버에서는 검은 외곽 대신 불투명 창을 쓴다.
-  assert.equal(windowChrome('linux', false, false).transparent, false);
   for (const platform of ['win32', 'darwin']) {
     assert.equal(windowChrome(platform, false).transparent, false, platform);
     assert.notEqual(windowChrome(platform, true).backgroundColor, windowChrome(platform, false).backgroundColor, platform);
@@ -60,6 +60,15 @@ test('every window kind takes its chrome from the platform policy and disables s
     assert.deepEqual({ transparent: win.options.transparent, backgroundColor: win.options.backgroundColor }, windowChrome(process.platform, false), kind);
     assert.equal(win.options.webPreferences.spellcheck, false, kind);
   }
+});
+
+test('transparent windows reapply their transparent background after showing', () => {
+  const manager = createHarness();
+  const win = manager.createWindow('settings');
+  win.emit('ready-to-show');
+  assert.equal(win.shown, true);
+  const chrome = windowChrome(process.platform, false);
+  assert.deepEqual(win.backgroundColors ?? [], chrome.transparent ? [chrome.backgroundColor] : []);
 });
 
 test('main process pushes maximize and fullscreen changes as the window state', () => {

@@ -89,6 +89,7 @@ function mainHarness() {
     isMaximized() { return false; }
     isFullScreen() { return false; }
     show() { this.visible = true; }
+    setBackgroundColor() {}
     hide() { this.visible = false; }
     focus() {}
     close() {

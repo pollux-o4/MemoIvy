@@ -175,10 +175,11 @@ function createWindowManager({
       replaceOtherHome(key);
       return existing;
     }
+    const chrome = windowChrome(platform, nativeTheme.shouldUseDarkColors);
     const win = new BrowserWindow({
       ...windowKinds[kind],
       frame: false,
-      ...windowChrome(platform, nativeTheme.shouldUseDarkColors),
+      ...chrome,
       show: false,
       webPreferences: {
         preload: preloadPath,
@@ -197,6 +198,8 @@ function createWindowManager({
     windowByKey.set(key, win);
     win.once('ready-to-show', () => {
       win.show();
+      // 렌더러를 공유(process-per-site)하는 두 번째 창부터 투명 영역이 검게 칠해진다(Linux X11·XWayland 실측). 표시 후 다시 지정하면 투명해진다.
+      if (chrome.transparent) win.setBackgroundColor(chrome.backgroundColor);
       replaceOtherHome(key);
     });
     const sendWindowState = () => { if (!contents.isDestroyed()) contents.send('memoivy:window-state', windowState(win)); };
