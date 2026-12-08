@@ -13,7 +13,9 @@ const attachmentFile = path.join(root, 'fixtures/attachments', `${attachmentHash
 // Wayland 세션에서 Electron은 DISPLAY(Xvfb)를 무시하고 실제 화면에 창을 띄워 입력을 가져간다.
 // mise run test:e2e 만 가상 X 화면을 보장하므로 그 밖의 실행은 거부한다.
 if (process.env.MEMOIVY_HEADLESS !== '1') throw new Error('Run via `mise run test:e2e` (virtual display only).');
-const { WAYLAND_DISPLAY: _wayland, ...headlessEnv } = process.env;
+const { WAYLAND_DISPLAY: _wayland, ...inherited } = process.env;
+// 가상 X 화면은 X11 세션이다. 상속된 XDG_SESSION_TYPE=wayland가 남으면 표시 서버 전략이 Wayland 경로를 고른다.
+const headlessEnv = { ...inherited, XDG_SESSION_TYPE: 'x11' };
 const dataDir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-'));
 let vite: ViteDevServer | undefined;
 let rendererUrl: string;
@@ -124,6 +126,47 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
       await expect.poll(pinnedClass).toBe(0);
     } finally {
       await quit(app);
+    }
+  });
+
+  // 검증: NOTE-001. Wayland 경로(MEMOIVY_PIN_HOST=1로 X11에서 재현): 고정한 창만 호스트 프로세스로 옮기고, 저장 전 초안을 잃지 않으며, 종료 뒤 호스트가 남지 않는다.
+  test('고정 창은 호스트 프로세스로 옮겨지고 초안·종료 정리를 지킨다', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-pin-host-'));
+    const hostPids = (pid: number) => new Promise<number[]>((resolve) => {
+      const ps = spawn('pgrep', ['-P', String(pid), '-f', 'memoivy-role=pin-host']);
+      let out = '';
+      ps.stdout.on('data', (chunk) => { out += chunk; });
+      ps.on('exit', () => resolve(out.split('\n').filter(Boolean).map(Number)));
+    });
+    try {
+      const { app, library } = await launch(dir, { env: { MEMOIVY_PIN_HOST: '1' } });
+      const mainPid = app.process().pid ?? 0;
+      expect(await hostPids(mainPid)).toEqual([]); // 고정 전에는 호스트를 띄우지 않는다
+      await library.getByRole('button', { name: 'New' }).click();
+      await library.getByRole('menuitem', { name: /메모/ }).click();
+      const editor = await windowWith(app, '.editor-screen');
+      await editor.locator('.cm-content').click();
+      await editor.keyboard.type('고정 이동 초안');
+      // 자동 저장을 기다리지 않고 바로 고정한다: 이동 전 초안 저장 경로를 검증한다.
+      const started = Date.now();
+      await editor.getByRole('button', { name: '더보기' }).click();
+      await editor.getByRole('menuitemcheckbox', { name: '항상 위에 고정' }).click();
+      await expect.poll(() => editor.isClosed(), { timeout: 10_000 }).toBe(true);
+      // 성능 예산: 호스트 기동을 포함한 첫 고정 이동(가상 화면 기준 여유 있게).
+      expect(Date.now() - started).toBeLessThan(5_000);
+      const pins = await hostPids(mainPid);
+      expect(pins.length).toBe(1);
+      expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((win) => win.isAlwaysOnTop()))).toBe(false);
+      await expect.poll(() => library.locator('.note-card').filter({ hasText: '고정 이동 초안' }).count()).toBe(1);
+      await quit(app);
+      const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+      await expect.poll(() => alive(pins[0])).toBe(false); // 고아 호스트가 남지 않는다
+
+      const reopened = await launch(dir);
+      await expect.poll(() => reopened.library.locator('.note-card').filter({ hasText: '고정 이동 초안' }).count()).toBe(1);
+      await quit(reopened.app);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 
