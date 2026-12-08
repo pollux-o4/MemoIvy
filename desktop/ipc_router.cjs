@@ -1,7 +1,8 @@
 'use strict';
 
 const defaultFs = require('node:fs');
-const { validateRequest, validateWindowTarget, isId } = require('./ipc_validation.cjs');
+const { validateWindowTarget, isId } = require('./ipc_validation.cjs');
+const { runEngineRequest, runLegacyImport, toEnvelope } = require('./engine_requests.cjs');
 
 /**
  * 렌더러 IPC 경계를 검증하고 엔진 실행·창 관리자에 위임한다.
@@ -14,19 +15,13 @@ function installIpc({
   windowManager,
   openExternal,
 }) {
-  const RECOVERY_OPS = new Set(['snapshot', 'readAsset', 'flush']);
-
   ipcMain.handle('memoivy:request', async (event, op, params) => {
     windowManager.assertSender(event);
-    validateRequest(op, params);
     try {
-      const result = await engineRuntime.request(op, params, {
-        recover: RECOVERY_OPS.has(op),
-        markFailureOnTransportError: true,
-      });
-      return { __memoivyResult: result };
+      return { __memoivyResult: await runEngineRequest(engineRuntime, op, params) };
     } catch (error) {
-      return { __memoivyError: { code: error.code || 'ENGINE_ERROR', message: error.message, snapshot: error.snapshot } };
+      if (error.code === 'INVALID_REQUEST') throw error;
+      return toEnvelope(error);
     }
   });
 
@@ -67,10 +62,9 @@ function installIpc({
     if (!info.isFile() || info.isSymbolicLink()) throw new Error('Selected file must be a regular JSON file');
     try {
       // shortcut: 자동 탐색한 JSON의 오류가 수동 가져오기 재시작도 막음, 가져오기 오류 복구를 개선할 때 자동 탐색 건너뛰기 검토.
-      const result = await engineRuntime.request('importLegacy', { path: selected }, { recover: true });
-      return { __memoivyResult: result };
+      return { __memoivyResult: await runLegacyImport(engineRuntime, selected) };
     } catch (error) {
-      return { __memoivyError: { code: error.code || 'ENGINE_ERROR', message: error.message, snapshot: error.snapshot } };
+      return toEnvelope(error);
     }
   });
 
