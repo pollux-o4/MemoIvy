@@ -1,13 +1,26 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { homeToReplace, shouldShowLibrary } = require('./window_policy.cjs');
+const { homeToReplace, shouldShowLibrary, windowKey } = require('./window_policy.cjs');
 
 // 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
 const PIN_LEVEL = 'floating';
 
+/** 같은 프로세스에서 고정을 켜고 끄는 기본 고정 전략. */
+const inProcessPinning = Object.freeze({
+  toggle(win) {
+    const next = !win.isAlwaysOnTop();
+    win.setAlwaysOnTop(next, PIN_LEVEL);
+    return next;
+  },
+});
+
 /**
  * 다중 BrowserWindow 생명주기·홈 자리 교체·초안 저장(flush) 조율을 맡는 Mediator.
+ * 창 목록(windowByKey)은 이 프로세스가 아는 모든 창의 SSoT다. 다른 프로세스에 뜬 창은 같은 모양의 원격 창 Adapter로 등록한다.
+ * - pinning: 고정 전략(Strategy). 기본은 같은 프로세스, Wayland에서는 고정 창 호스트로 옮긴다.
+ * - homes: 홈 자리 교체·목록 복귀 결정을 맡길 곳. 고정 창 호스트는 주 프로세스에 위임한다.
+ * - peers: 이벤트 방송·종료 저장을 함께 받을 다른 프로세스(Observer).
  */
 function createWindowManager({
   BrowserWindow,
@@ -22,6 +35,9 @@ function createWindowManager({
   openExternal,
   getSnapshot = () => undefined,
   closeTimeoutMs = 12000,
+  pinning = inProcessPinning,
+  homes,
+  peers = { broadcast: () => {}, flushAll: async () => {} },
 }) {
   const windows = new Set();
   const windowByKey = new Map();
@@ -36,6 +52,7 @@ function createWindowManager({
     for (const win of windows) {
       if (!win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send('memoivy:event', event);
     }
+    peers.broadcast(event);
   }
 
   function broadcastError(code, message) {
@@ -100,6 +117,7 @@ function createWindowManager({
   }
 
   function replaceOtherHome(key) {
+    if (homes) { homes.opened(key); return; }
     const otherKey = homeToReplace(key, windowByKey.keys());
     if (otherKey !== null) void requestWindowClose(windowByKey.get(otherKey), { replaced: true });
   }
@@ -116,6 +134,7 @@ function createWindowManager({
 
   async function requestWindowClose(win, { hide = false, replaced = false } = {}) {
     if (!win || win.isDestroyed()) return;
+    if (win.isRemote) { await win.requestClose({ replaced }); return; }
     const pending = closing.get(win);
     if (pending) {
       if (replaced) pending.replaced = true;
@@ -129,7 +148,7 @@ function createWindowManager({
         if (hide && !intent.replaced) win.hide();
         else {
           const { closingKey, visibleKeys } = closeContext(win);
-          if (!intent.replaced && closingKey !== undefined && shouldShowLibrary(closingKey, visibleKeys)) showLibrary();
+          if (!intent.replaced && closingKey !== undefined) afterUserClose(closingKey, visibleKeys);
           permittedClose.add(win);
           win.close();
         }
@@ -151,21 +170,66 @@ function createWindowManager({
   }
 
   function emitWindowState(win) {
-    if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+    if (win && !win.isRemote && !win.isDestroyed() && !win.webContents.isDestroyed()) {
       win.webContents.send('memoivy:window-state', windowState(win));
     }
   }
 
-  function toggleAlwaysOnTop(win) {
+  /** 사용자가 닫은 창 뒤에 목록을 다시 띄울지 정한다. 고정 창 호스트는 창 전체를 아는 주 프로세스에 맡긴다. */
+  function afterUserClose(closingKey, visibleKeys) {
+    if (homes) homes.closed(closingKey);
+    else if (shouldShowLibrary(closingKey, visibleKeys)) showLibrary();
+  }
+
+  /** 다른 프로세스가 알린 창 닫힘을 주 프로세스 목록 규칙으로 처리한다. */
+  function peerClosed(key) {
+    if (!windowByKey.get(key)?.isRemote) return;
+    windowByKey.delete(key);
+    afterUserClose(key, closeContext(undefined).visibleKeys);
+  }
+
+  function keyOf(win) {
+    for (const [key, other] of windowByKey) if (other === win) return key;
+    return undefined;
+  }
+
+  async function toggleAlwaysOnTop(win) {
     if (!win || win.isDestroyed()) return false;
-    const next = !win.isAlwaysOnTop();
-    win.setAlwaysOnTop(next, PIN_LEVEL);
-    emitWindowState(win);
+    const next = await pinning.toggle(win, keyOf(win));
+    if (!win.isDestroyed()) emitWindowState(win);
     return next;
   }
 
-  function createWindow(kind = 'library', id) {
-    const key = kind === 'note' ? `note:${id}` : kind;
+  /** 다른 프로세스에 뜬 창을 같은 키로 등록한다(원격 창 Adapter). 이전 항목은 호출자가 정리한다. */
+  function adopt(key, remoteWindow) {
+    windowByKey.set(key, remoteWindow);
+  }
+
+  /** 창 크기(그림자 여백 제외 전 BrowserWindow 크기)를 다른 프로세스로 옮길 때 쓴다. */
+  function sizeOf(win) {
+    const [width, height] = win.getSize();
+    return { width, height };
+  }
+
+  /** 창이 처음 표시될 때까지 기다린다. 창 이동은 새 창이 보인 뒤에 원래 창을 닫아 화면 공백을 없앤다. */
+  function whenShown(win) {
+    if (win.isDestroyed()) return Promise.reject(new Error('Window was destroyed before it was shown'));
+    if (win.isVisible()) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      win.once('show', resolve);
+      win.once('closed', () => reject(new Error('Window was closed before it was shown')));
+    });
+  }
+
+  /** 저장 확인 없이 닫는다. 호출자가 이미 초안을 저장했을 때만 쓴다. */
+  function closeWithoutFlush(win) {
+    if (!win || win.isDestroyed()) return;
+    permittedClose.add(win);
+    win.close();
+  }
+
+  function createWindow(kind = 'library', id, { size, alwaysOnTop = false } = {}) {
+    const key = windowKey(kind, id);
     const existing = windowByKey.get(key);
     if (existing && !existing.isDestroyed()) {
       if (existing.isMinimized()) existing.restore();
@@ -174,8 +238,10 @@ function createWindowManager({
       replaceOtherHome(key);
       return existing;
     }
+    const options = windowFrame.options(windowKinds[kind], nativeTheme.shouldUseDarkColors);
     const win = new BrowserWindow({
-      ...windowFrame.options(windowKinds[kind], nativeTheme.shouldUseDarkColors),
+      ...options,
+      ...(size ? { width: Math.max(size.width, options.minWidth), height: Math.max(size.height, options.minHeight) } : {}),
       frame: false,
       show: false,
       webPreferences: {
@@ -194,6 +260,7 @@ function createWindowManager({
     approvedContents.add(contents);
     windowByKey.set(key, win);
     win.once('ready-to-show', () => {
+      if (alwaysOnTop) win.setAlwaysOnTop(true, PIN_LEVEL);
       win.show();
       windowFrame.afterShow(win);
       replaceOtherHome(key);
@@ -236,6 +303,8 @@ function createWindowManager({
     const liveIds = new Set(notes.map((note) => note.id));
     for (const [key, win] of windowByKey) {
       if (!key.startsWith('note:') || liveIds.has(key.slice(5)) || win.isDestroyed()) continue;
+      // 원격 창은 closed 이벤트가 오지 않아 목록에서 바로 지운다.
+      if (win.isRemote) windowByKey.delete(key);
       // A committed deletion must not flush the removed note's obsolete draft.
       permittedClose.add(win);
       win.close();
@@ -266,12 +335,23 @@ function createWindowManager({
     broadcastError,
     assertSender,
     ackFlush,
-    flushAll: () => Promise.all([...windows].map((win) => flushRenderer(win))),
+    flushAll: () => Promise.all([...[...windows].map((win) => flushRenderer(win)), peers.flushAll()]),
+    flushRenderer,
     windowState,
     toggleAlwaysOnTop,
+    keyOf,
+    adopt,
+    sizeOf,
+    whenShown,
+    closeWithoutFlush,
+    peerClosed,
+    forget: (key) => { if (windowByKey.get(key)?.isRemote) windowByKey.delete(key); },
+    entry: (key) => windowByKey.get(key),
+    localKeys: () => [...windowByKey].filter(([, win]) => !win.isRemote).map(([key]) => key),
     focusPrimary,
     revealAll,
-    hasWindows: () => windows.size > 0,
+    hasWindows: () => windowByKey.size > 0,
+    homeOpened: replaceOtherHome,
     beginQuit: () => {
       if (quitApproved || isQuitting) return false;
       isQuitting = true;
@@ -280,6 +360,7 @@ function createWindowManager({
     cancelQuit: () => { isQuitting = false; },
     approveQuit: () => { quitApproved = true; },
     isQuitApproved: () => quitApproved,
+    isQuitting: () => isQuitting || quitApproved,
   };
 }
 

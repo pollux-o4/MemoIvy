@@ -104,13 +104,13 @@ test('main process pushes maximize and fullscreen changes as the window state', 
   ]);
 });
 
-test('toggleAlwaysOnTop switches floating pin state and broadcasts window state', () => {
+test('toggleAlwaysOnTop switches floating pin state and broadcasts window state', async () => {
   const manager = createHarness();
   const win = manager.createWindow('note', NOTE_ID);
   assert.equal(manager.windowState(win).alwaysOnTop, false);
-  assert.equal(manager.toggleAlwaysOnTop(win), true);
+  assert.equal(await manager.toggleAlwaysOnTop(win), true);
   assert.equal(win.alwaysOnTopLevel, 'floating');
-  assert.equal(manager.toggleAlwaysOnTop(win), false);
+  assert.equal(await manager.toggleAlwaysOnTop(win), false);
   assert.deepEqual(win.sent.map(([channel, state]) => [channel, state.alwaysOnTop]), [
     ['memoivy:window-state', true],
     ['memoivy:window-state', false],
