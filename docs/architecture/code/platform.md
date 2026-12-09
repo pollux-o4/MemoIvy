@@ -2,7 +2,9 @@
 
 | 관심사 | 탐색 키 |
 |---|---|
-| 창 수명·엔진 실행 | `desktop/main.cjs`, `window_manager.cjs` |
+| 프로세스 역할·조합 | `desktop/main.cjs` → `app_context.cjs` (주 프로세스 / 고정 창 호스트) |
+| 창 수명·엔진 실행 | `desktop/window_manager.cjs`, `engine_runtime.cjs`, `engine_requests.cjs` |
+| 고정 창 호스트 (Wayland) | `desktop/pin_migration.cjs` → `pin_host_client.cjs` → `peer_channel.cjs` ↔ `pin_host_role.cjs` → `remote_engine.cjs` (NOTE-001) |
 | 창 역할·목록 복귀 규칙 | `desktop/window_policy.cjs` (NOTE-001) |
 | 실행 환경·시작 스위치 | `desktop/display_server.cjs` → `chromium_switches.cjs` (NOTE-001) |
 | 앱 경계 | `desktop/preload.cjs`·`ipc_validation.cjs`, `frontend/shared/desktop_errors.ts` |

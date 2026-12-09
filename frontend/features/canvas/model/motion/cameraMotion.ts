@@ -1,7 +1,12 @@
 import { Spring } from './physics';
 import type { Camera } from './geometry';
 
-const CAMERA_RESPONSE = 0.34;
+/**
+ * 카메라 감각 SSoT: 모든 카메라 움직임은 같은 스프링을 쓰고 반응 시간(주기, 초)만 고른다.
+ * glide는 휠 칸·버튼처럼 이산 입력을 미끄러지듯 잇고, follow는 터치패드처럼 손가락 직접 조작을 지연 없이 따른다.
+ */
+const CAMERA_FEEL = { glide: 0.34, follow: 0.1 } as const;
+export type CameraFeel = keyof typeof CAMERA_FEEL;
 
 export class CameraMotion {
   current: Camera;
@@ -13,7 +18,7 @@ export class CameraMotion {
     this.current = { x: 0, y: 0, zoom: 1 };
   }
 
-  to(target: Camera, animated: boolean): void {
+  to(target: Camera, animated: boolean, feel: CameraFeel = 'glide'): void {
     if (!animated) {
       this.current = { ...target };
       this.springs = null;
@@ -21,12 +26,12 @@ export class CameraMotion {
     }
     const destination = cameraValues(target, this.viewport);
     if (this.springs) {
-      this.springs.forEach((spring, i) => { spring.target = destination[i]; });
+      this.springs.forEach((spring, i) => { spring.target = destination[i]; spring.tune(CAMERA_FEEL[feel], 1); });
       return;
     }
     const origin = cameraValues(this.current, this.viewport);
     this.springs = destination.map((value, i) =>
-      new Spring(origin[i], value, CAMERA_RESPONSE, 1, i === 0 ? 0.0004 : 0.08),
+      new Spring(origin[i], value, CAMERA_FEEL[feel], 1, i === 0 ? 0.0004 : 0.08),
     ) as [Spring, Spring, Spring];
   }
 

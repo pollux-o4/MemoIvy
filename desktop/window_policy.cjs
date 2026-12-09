@@ -24,4 +24,13 @@ function shouldShowLibrary(closingKey, visibleKeys) {
   return true;
 }
 
-module.exports = { roleOf, homeToReplace, shouldShowLibrary };
+/** 창 키 SSoT: 메모 창은 메모마다, 그 밖의 창은 종류마다 하나다. */
+function windowKey(kind, id) {
+  return kind === 'note' ? `note:${id}` : kind;
+}
+
+function parseWindowKey(key) {
+  return key.startsWith('note:') ? { kind: 'note', id: key.slice(5) } : { kind: key, id: undefined };
+}
+
+module.exports = { roleOf, homeToReplace, shouldShowLibrary, windowKey, parseWindowKey };

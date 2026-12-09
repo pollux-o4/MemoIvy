@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createAutosave, LIVE_SAVE } from '../../shared/draft/autosave';
+import { createSaveQueue } from '../../shared/draft/saveQueue';
 import type { Note } from '../../shared/engine_contract';
 import { isConflict, TEXT_CONFLICT_MESSAGE } from '../../shared/text_write';
 import type { MemoStore } from '../../shared/useMemoivy';
@@ -19,32 +20,41 @@ export function useNoteDraft(store: MemoStore, note: Note | undefined) {
   // 저장 시점 규칙은 인스펙터와 공유한다.
   const autosave = useMemo(() => createAutosave<string>(LIVE_SAVE, (value) => void saveRef.current(value)), []);
   latest.current = draft;
+  // 저장은 한 줄로 세운다: 자동 저장과 강제 저장(닫기·고정 이동)이 같은 기준 revision으로 겹쳐 충돌하지 않게 한다.
+  // 쓰기 함수는 ref로 최신 메모·저장소를 읽어, 앞 저장이 갱신한 기준 revision을 다음 저장이 이어받는다.
+  const target = useRef({ note, store });
+  target.current = { note, store };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 큐는 메모마다 하나다. 커밋 기준은 아래 동기화 효과가 맞춘다.
+  const queue = useMemo(() => createSaveQueue<string>(async (value) => {
+    const { note: current, store: currentStore } = target.current;
+    if (!current) return;
+    const sentBase = baseRevision.current ?? currentStore.snapshot?.revision;
+    const result = await currentStore.saveText(current, value, sentBase, baseText.current);
+    baseText.current = value;
+    baseRevision.current = result.snapshot?.revision ?? currentStore.snapshot?.revision ?? sentBase;
+  }, note?.text ?? ''), [note?.id]);
 
   useEffect(() => {
-    if (note && !dirty) { setDraft(note.text); baseText.current = note.text; baseRevision.current = store.snapshot?.revision; }
-  }, [note?.text, note, dirty, store.snapshot?.revision]);
+    if (note && !dirty) { setDraft(note.text); baseText.current = note.text; baseRevision.current = store.snapshot?.revision; queue.reset(note.text); }
+  }, [note?.text, note, dirty, store.snapshot?.revision, queue]);
 
   const save = useCallback(async (value = latest.current) => {
     if (composing.current) { autosave.schedule(value); return false; }
-    if (!note || value === note.text) { setDirty(false); return true; }
+    if (!note) return true;
     autosave.cancel();
-    const sentBase = baseRevision.current ?? store.snapshot?.revision;
-    try {
-      const result = await store.saveText(note, value, sentBase, baseText.current);
-      baseText.current = value;
-      baseRevision.current = result.snapshot?.revision ?? store.snapshot?.revision ?? sentBase;
+    if (await queue.save(value)) {
       setDirty(latest.current !== value);
       setError(null);
       setConflict(false);
       return true;
-    } catch (reason) {
-      setDirty(true);
-      const conflict = isConflict(reason);
-      setConflict(conflict);
-      setError(conflict ? TEXT_CONFLICT_MESSAGE : reason instanceof Error ? reason.message : String(reason));
-      return false;
     }
-  }, [note, store.saveText, store.snapshot?.revision, autosave]);
+    const reason = queue.lastError();
+    const conflict = isConflict(reason);
+    setDirty(true);
+    setConflict(conflict);
+    setError(conflict ? TEXT_CONFLICT_MESSAGE : reason instanceof Error ? reason.message : String(reason));
+    return false;
+  }, [note, autosave, queue]);
   saveRef.current = save;
 
   const change = useCallback((value: string) => {
@@ -65,8 +75,11 @@ export function useNoteDraft(store: MemoStore, note: Note | undefined) {
 
   useEffect(() => store.bridge.onFlush(async () => {
     while (composing.current) await new Promise((resolve) => window.setTimeout(resolve, 25));
-    if (dirty && !(await save())) throw new Error(error ?? '저장에 실패했습니다.');
-  }), [store.bridge, dirty, save, error]);
+    if (!dirty || await save()) return;
+    // 실패 사유는 큐가 들고 있다(렌더 클로저의 error 상태는 이 시점에 아직 갱신 전일 수 있다).
+    const reason = queue.lastError();
+    throw reason instanceof Error ? reason : new Error('저장에 실패했습니다.');
+  }), [store.bridge, dirty, save, queue]);
 
   const updateComposing = useCallback((value: boolean) => {
     composing.current = value;
@@ -85,11 +98,12 @@ export function useNoteDraft(store: MemoStore, note: Note | undefined) {
     setDraft(note.text);
     latest.current = note.text;
     baseText.current = note.text;
+    queue.reset(note.text);
     baseRevision.current = store.snapshot?.revision;
     setDirty(false);
     setConflict(false);
     setError(null);
-  }, [note, store.snapshot?.revision]);
+  }, [note, store.snapshot?.revision, queue]);
 
   return { draft, change, dirty, error, setError, conflict, composing, save, updateComposing, overwriteDraft, useRemoteVersion, latest };
 }

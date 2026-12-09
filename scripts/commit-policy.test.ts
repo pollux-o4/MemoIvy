@@ -11,6 +11,8 @@ describe('commit policy', () => {
     ['exempt type without trailer', 'docs(architecture): C4 축소'],
     ['release commit', 'release: MemoIvy 0.1.9'],
     ['merge commit', "Merge branch 'main' into dev"],
+    ['dependabot commit (squash title is rewritten on merge)', 'build(deps): bump sha2 in /engine in the minor-and-patch group\n\nSigned-off-by: dependabot[bot] <support@github.com>'],
+    ['dependabot dev dependency commit', 'build(deps-dev): bump vitest from 3.0.0 to 3.1.0'],
   ])('accepts %s', (_, message) => {
     expect(messageErrors(message)).toEqual([]);
   });
@@ -22,6 +24,7 @@ describe('commit policy', () => {
   it('rejects a bad subject', () => {
     expect(messageErrors('feat: add pin\n\nIssue: none')).toHaveLength(1);
     expect(messageErrors('fix(editor): 고정을 고쳤습니다\n\nIssue: none')).toHaveLength(1);
+    expect(messageErrors('build(desktop): add flag')).toHaveLength(1); // 봇 접두어(deps)가 아닌 build는 예외가 아니다
   });
 
   it('reads only trailer lines, not prose mentions', () => {

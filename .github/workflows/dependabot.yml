@@ -2,9 +2,16 @@ name: dependabot
 # Dependabot PR 정리: minor·patch는 dev 필수 체크(ADR-0015) 통과 시 자동 squash 병합, major는 수동 검토.
 # 열린 PR이 없는 dependabot/* 브랜치는 지운다(저장소 자동 삭제는 dev 보호를 위해 끈다, ADR-0014).
 # 자동 병합은 GITHUB_TOKEN으로 일어나 closed 이벤트가 워크플로를 깨우지 않으므로 주기 정리로 보완한다.
+# dev CI가 성공하면 검사에 실패한 봇 PR에 최신 dev를 반영하고 CI를 다시 돌린다(refresh).
+# Dependabot은 충돌이 날 때만 스스로 리베이스해, dev에서 고친 실패가 PR에 남기 때문이다.
+# workflow_run은 기본 브랜치(main)의 이 파일로만 실행되므로 refresh는 출시로 main에 들어간 뒤부터 동작한다.
 on:
   pull_request:
     types: [opened, reopened, synchronize, closed]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [dev]
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
@@ -27,8 +34,34 @@ jobs:
           PR: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  refresh:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      # GITHUB_TOKEN 푸시는 워크플로를 깨우지 않으므로 CI는 workflow_dispatch로 직접 실행한다(필수 체크는 커밋 기준이라 그대로 충족된다).
+      - run: |
+          gh pr list -R "$REPO" --state open --author app/dependabot --limit 100 \
+            --json number,headRefName,headRefOid,statusCheckRollup \
+            --jq '.[] | select(any(.statusCheckRollup[]; .conclusion == "FAILURE")) | "\(.number) \(.headRefName) \(.headRefOid)"' |
+          while read -r number branch head; do
+            gh api -X PUT "repos/$REPO/pulls/$number/update-branch" -f expected_head_sha="$head" --silent || { echo "갱신 실패: #$number"; continue; }
+            # 갱신은 비동기다: 머리 커밋이 바뀐 뒤에 CI를 실행해야 새 커밋에 체크가 붙는다(최대 60초).
+            for _ in $(seq 1 30); do
+              [ "$(gh pr view -R "$REPO" "$number" --json headRefOid --jq .headRefOid)" != "$head" ] && break
+              sleep 2
+            done
+            gh workflow run ci.yml -R "$REPO" --ref "$branch" && echo "재검사: #$number"
+          done
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   cleanup:
-    if: github.event_name != 'pull_request' || github.event.action == 'closed'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'closed')
     runs-on: ubuntu-24.04
     permissions:
       contents: write

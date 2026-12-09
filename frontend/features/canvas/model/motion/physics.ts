@@ -8,14 +8,19 @@ export class Spring {
   value: number;
   target: number;
   private velocity = 0;
-  private readonly stiffness: number;
-  private readonly damping: number;
+  private stiffness = 0;
+  private damping = 0;
   private readonly tolerance: number;
 
   constructor(value: number, target: number, response: number, ratio: number, tolerance: number) {
     this.value = value;
     this.target = target;
     this.tolerance = tolerance;
+    this.tune(response, ratio);
+  }
+
+  /** 반응 시간(주기, 초)과 감쇠비를 바꾼다. 진행 중인 속도는 유지해 이어지는 움직임이 끊기지 않는다. */
+  tune(response: number, ratio: number): void {
     const omega = 2 * Math.PI / response;
     this.stiffness = omega * omega;
     this.damping = 2 * ratio * omega;

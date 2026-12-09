@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const EXEMPT = /^(Merge |Revert |fixup!|squash!|release: MemoIvy \d+\.\d+\.\d+$)/;
+// Dependabot 커밋(build(deps)·build(deps-dev))은 봇이 영어로 만든다. dev 병합(squash) 때 제목을 규칙대로 새로 적어 이력에 남지 않는다.
+const EXEMPT = /^(Merge |Revert |fixup!|squash!|release: MemoIvy \d+\.\d+\.\d+$|build\(deps(-dev)?\): )/;
 const SUBJECT = /^(feat|fix|docs|refactor|test|chore|ci|perf|release)(\([a-z0-9-]+\))?: .*\p{Script=Hangul}/u;
 const DECLARATIVE_ENDING = /(다|니다|어요|아요|해요|세요|까요)\.?\s*$/;
 const NEEDS_ISSUE = /^(feat|fix|perf)(\([a-z0-9-]+\))?!?: /;

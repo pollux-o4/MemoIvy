@@ -1,10 +1,19 @@
 import { defineConfig } from 'vitest/config';
 
+/**
+ * 테스트 시간 예산(SSoT): 테스트 하나가 이 시간을 넘기면 실패다. 멈춤·대기 누락·성능 퇴행을 결함으로 잡는다.
+ * 기준은 CI 실측 최댓값의 약 2배다(2026-12 기준 단위 2.3초, e2e Windows 14.7초). 넘기면 테스트를 쪼개거나 원인을 고친다.
+ */
+const UNIT_BUDGET_MS = 5_000;
+const E2E_BUDGET_MS = 30_000;
+/** e2e 준비(엔진 빌드·Vite 기동)는 테스트가 아니라 한 번 드는 비용이라 따로 둔다. */
+const E2E_SETUP_BUDGET_MS = 120_000;
+
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'unit', include: ['frontend/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node' } },
-      { test: { name: 'e2e', include: ['e2e/**/*.e2e.ts'], environment: 'node', testTimeout: 60000, hookTimeout: 120000, fileParallelism: false } },
+      { test: { name: 'unit', include: ['frontend/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node', testTimeout: UNIT_BUDGET_MS } },
+      { test: { name: 'e2e', include: ['e2e/**/*.e2e.ts'], environment: 'node', testTimeout: E2E_BUDGET_MS, hookTimeout: E2E_SETUP_BUDGET_MS, fileParallelism: false } },
     ],
   },
 });
