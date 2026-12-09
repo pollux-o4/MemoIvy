@@ -5,7 +5,7 @@ import type { Camera } from './geometry';
  * 카메라 감각 SSoT: 모든 카메라 움직임은 같은 스프링을 쓰고 반응 시간(주기, 초)만 고른다.
  * glide는 휠 칸·버튼처럼 이산 입력을 미끄러지듯 잇고, follow는 터치패드처럼 손가락 직접 조작을 지연 없이 따른다.
  */
-export const CAMERA_FEEL = { glide: 0.34, follow: 0.1 } as const;
+const CAMERA_FEEL = { glide: 0.34, follow: 0.1 } as const;
 export type CameraFeel = keyof typeof CAMERA_FEEL;
 
 export class CameraMotion {
