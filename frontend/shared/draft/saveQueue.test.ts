@@ -34,3 +34,23 @@ test('a failed write reports its own error and does not block later saves', asyn
   expect(await queue.save('a')).toBe(true); // 실패한 값은 커밋되지 않아 다시 쓴다
   expect(queue.lastError()).toBeNull();
 });
+
+test('values queued behind a slow write collapse to the latest one (O(1) backlog)', async () => {
+  const written: string[] = [];
+  const gate = deferred();
+  const queue = createSaveQueue<string>(async (value) => { written.push(value); if (value === 'a') await gate.promise; }, '');
+  const saves = [queue.save('a'), queue.save('ab'), queue.save('abc'), queue.save('abcd')];
+  gate.resolve();
+  expect(await Promise.all(saves)).toEqual([true, true, true, true]);
+  expect(written).toEqual(['a', 'abcd']);
+});
+
+test('an edit undone while a write is in flight is never written back (stale backlog cannot overwrite)', async () => {
+  const written: string[] = [];
+  const gate = deferred();
+  const queue = createSaveQueue<string>(async (value) => { written.push(value); if (value === 'AB') await gate.promise; }, '');
+  const saves = [queue.save('AB'), queue.save('ABC'), queue.save('AB')];
+  gate.resolve();
+  await Promise.all(saves);
+  expect(written).toEqual(['AB']);
+});
