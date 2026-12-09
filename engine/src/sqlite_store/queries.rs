@@ -6,6 +6,7 @@ use crate::{
 use rusqlite::{params, Transaction};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
 
 pub(super) fn snapshot(engine: &Engine) -> Result<Snapshot, String> {
     let mut st = engine
@@ -162,14 +163,65 @@ pub(crate) fn notes_tx(tx: &Transaction<'_>) -> Result<Vec<Note>, ApiError> {
         .collect()
 }
 
+/// Makes the `notes` table equal `notes` (bodies and rowid order) while writing only what changed.
+/// When surviving rows keep their relative order and new notes come last, rows are diffed in O(n)
+/// and only changed, new or removed rows are written; any reorder falls back to a full rewrite.
 pub(crate) fn persist_all(tx: &Transaction<'_>, notes: &[Note]) -> Result<(), ApiError> {
-    tx.execute("DELETE FROM notes", []).map_err(internal)?;
+    let stored: Vec<(String, String)> = {
+        let mut q = tx
+            .prepare("SELECT id,body FROM notes ORDER BY rowid")
+            .map_err(internal)?;
+        let rows = q
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)?
+    };
+    let next: Vec<(&str, String)> = notes
+        .iter()
+        .map(|n| Ok((n.id.as_str(), serialize_body(n)?)))
+        .collect::<Result<_, ApiError>>()?;
+    let next_ids: HashSet<&str> = next.iter().map(|(id, _)| *id).collect();
+    let stored_body: HashMap<&str, &str> = stored
+        .iter()
+        .map(|(id, body)| (id.as_str(), body.as_str()))
+        .collect();
+    let surviving = stored
+        .iter()
+        .filter(|(id, _)| next_ids.contains(id.as_str()))
+        .map(|(id, _)| id.as_str());
+    let order_kept = surviving
+        .clone()
+        .eq(next.iter().take(surviving.count()).map(|(id, _)| *id));
+    if !order_kept {
+        tx.execute("DELETE FROM notes", []).map_err(internal)?;
+    }
     let mut ins = tx
         .prepare_cached("INSERT INTO notes(id,body) VALUES(?1,?2)")
         .map_err(internal)?;
-    for n in notes {
-        ins.execute(params![n.id, serialize_body(n)?])
-            .map_err(internal)?;
+    let mut upd = tx
+        .prepare_cached("UPDATE notes SET body=?2 WHERE id=?1")
+        .map_err(internal)?;
+    let mut del = tx
+        .prepare_cached("DELETE FROM notes WHERE id=?1")
+        .map_err(internal)?;
+    if order_kept {
+        for (id, _) in stored
+            .iter()
+            .filter(|(id, _)| !next_ids.contains(id.as_str()))
+        {
+            del.execute([id]).map_err(internal)?;
+        }
+    }
+    for (id, body) in &next {
+        match stored_body.get(id).filter(|_| order_kept) {
+            Some(old) if *old == body => {}
+            Some(_) => {
+                upd.execute(params![id, body]).map_err(internal)?;
+            }
+            None => {
+                ins.execute(params![id, body]).map_err(internal)?;
+            }
+        }
     }
     Ok(())
 }

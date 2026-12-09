@@ -98,7 +98,7 @@ export function App({ bridge, preview, initialScreen, initialId, initialFilesTab
     {store.snapshot && screen === 'library' && <Library store={store} onOpenNote={(id) => void openNote(id)} onOpenCanvas={(id) => void navigate('canvas', id)} onCreate={(project) => void createNote(project)} onOpenSettings={() => void openSettings()}/>}
     {screen === 'help' && <Help bridge={store.bridge} onClose={() => void closeScreen()}/>}
     {store.snapshot && screen === 'settings' && <Settings store={store} onClose={() => void closeScreen()}/>}
-    {store.snapshot && screen === 'note' && activeId && <Editor store={store} noteId={activeId} onClose={() => void closeScreen()}/>}
+    {store.snapshot && screen === 'note' && activeId && <Editor key={activeId} store={store} noteId={activeId} onClose={() => void closeScreen()}/>}
     {store.snapshot && screen === 'canvas' && <Canvas store={store} onOpenLibrary={() => void navigate('library')} scope={activeId} onOpenNote={(id) => void openNote(id)} onBack={() => void closeScreen()} onHelp={openHelp} onOpenSettings={() => void openSettings()}/>}
     {store.snapshot && screen === 'files' && <Files store={store} onClose={() => void closeScreen()} onOpenNote={(id) => void openNote(id)} initialTab={initialFilesTab}/>}
     {helpTopic && screen !== 'help' && <Help bridge={store.bridge} initialTopic={helpTopic} onClose={() => setHelpTopic(null)}/>}

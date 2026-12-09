@@ -441,3 +441,52 @@ fn batch_delete_lifts_children_past_removed_ancestors() {
     let missing = req(&mut e, "delete", json!({"baseRevision":rev,"ids":[top]})).unwrap_err();
     assert_eq!(missing.code, "NOT_FOUND");
 }
+fn rowids(e: &Engine) -> Vec<(String, i64)> {
+    let mut q =
+        e.db.prepare("SELECT id,rowid FROM notes ORDER BY rowid")
+            .unwrap();
+    q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+#[test]
+fn text_update_rewrites_only_the_changed_row_and_keeps_order() {
+    let (_d, mut e) = open();
+    for text in ["a", "b", "c"] {
+        let base = e.snapshot().unwrap().revision;
+        req(&mut e, "create", json!({"baseRevision":base,"text":text})).unwrap();
+    }
+    let before = rowids(&e);
+    let middle = before[1].0.clone();
+    let base = e.snapshot().unwrap().revision;
+    req(
+        &mut e,
+        "update",
+        json!({"baseRevision":base,"id":middle,"text":"b2"}),
+    )
+    .unwrap();
+    assert_eq!(rowids(&e), before); // 전체 재삽입이면 rowid가 모두 바뀐다
+    let texts: Vec<_> = e
+        .snapshot()
+        .unwrap()
+        .notes
+        .into_iter()
+        .map(|n| n.text)
+        .collect();
+    assert_eq!(texts, ["a", "b2", "c"]);
+}
+#[test]
+fn persist_all_follows_a_reordered_list() {
+    let (_d, mut e) = open();
+    for text in ["a", "b"] {
+        let base = e.snapshot().unwrap().revision;
+        req(&mut e, "create", json!({"baseRevision":base,"text":text})).unwrap();
+    }
+    let tx = e.db.transaction().unwrap();
+    let mut notes = notes_tx(&tx).unwrap();
+    notes.reverse();
+    persist_all(&tx, &notes).unwrap();
+    let texts: Vec<_> = notes_tx(&tx).unwrap().into_iter().map(|n| n.text).collect();
+    assert_eq!(texts, ["b", "a"]);
+}

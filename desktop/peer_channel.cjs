@@ -2,6 +2,8 @@
 // 프로세스 간 RPC 통로: Node IPC 포트(ChildProcess 또는 process) 위에 요청·응답 상관과 단방향 알림을 얹는다.
 // 상관 표는 id → 대기 항목 Map이라 요청·응답·정리가 모두 O(1)이고, 응답·시간 초과·통로 종료 중 하나로 반드시 비워진다.
 
+const { PEER_REQUEST_TIMEOUT_MS } = require('./timeouts.cjs');
+
 const PROTOCOL_VERSION = 1;
 
 /** 어떤 throw 값도 상대가 받을 수 있는 오류 응답으로 바꾼다. 응답이 빠지면 상대는 시간 초과까지 기다린다. */
@@ -14,7 +16,7 @@ function toWireError(error) {
  * @param port send(message)와 'message'·'disconnect' 이벤트를 가진 IPC 포트
  * @param handlers method → (params) => result | Promise. 요청과 알림 모두 이 표로 처리한다.
  */
-function createPeerChannel(port, { handlers = {}, timeoutMs = 15000, onClose = () => {} } = {}) {
+function createPeerChannel(port, { handlers = {}, timeoutMs = PEER_REQUEST_TIMEOUT_MS, onClose = () => {} } = {}) {
   const pending = new Map();
   let nextId = 1;
   let closed = false;

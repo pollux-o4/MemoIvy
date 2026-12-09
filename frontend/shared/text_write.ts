@@ -15,3 +15,29 @@ export function rebaseRevision(latest: Snapshot | undefined, noteId: string, ori
   const remote = latest?.notes.find((item) => item.id === noteId);
   return latest && remote?.text === origin ? latest.revision : undefined;
 }
+
+/** 본문 외 변경(위치·색 등)이 재시도 사이에 끼어들 때 다시 기준을 맞추는 최대 횟수. 본문 충돌은 횟수와 무관하게 즉시 멈춘다. */
+export const MAX_TEXT_REBASES = 3;
+
+/**
+ * 재기준 쓰기 루프(본문 충돌 판정은 rebaseRevision). write가 CONFLICT를 던지면 최신 스냅숏을 읽어
+ * 본문이 origin 그대로일 때만 최신 revision으로 다시 쓴다. 왕복은 최대 1 + MAX_TEXT_REBASES회.
+ */
+export async function writeTextRebasing<R>(
+  write: (baseRevision: number | undefined) => Promise<R>,
+  readLatest: () => Promise<Snapshot | undefined>,
+  noteId: string,
+  origin: string,
+  baseRevision: number | undefined,
+): Promise<R> {
+  for (let rebases = 0; ; rebases += 1) {
+    try { return await write(baseRevision); }
+    catch (reason) {
+      if (!isConflict(reason) || rebases >= MAX_TEXT_REBASES) throw reason;
+      // 엔진 충돌 응답에는 스냅숏이 없어 최신 상태를 받아 본문 변경 여부를 판단한다.
+      const next = rebaseRevision(await readLatest(), noteId, origin);
+      if (next === undefined) throw reason;
+      baseRevision = next;
+    }
+  }
+}

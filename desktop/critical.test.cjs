@@ -176,3 +176,44 @@ test('commit-msg hook enforces nominal Korean subjects and rejects declarative e
     assert.throws(() => execFileSync(hook, [msgFile], { stdio: 'pipe' }), invalid);
   }
 });
+
+test('a timed-out engine request ends the transport so the next request can relaunch it', async () => {
+  const stalled = new FakeEngine(false);
+  const transport = new EngineTransport({ executable: 'test-engine', timeoutMs: 20, spawnProcess: () => stalled });
+  const failures = [];
+  transport.on('failure', (error) => failures.push(error.message));
+  const first = transport.request('update', {});
+  const queued = transport.request('update', {});
+  await assert.rejects(first, /timed out: update/);
+  await assert.rejects(queued, /timed out: update/); // 같은 엔진 뒤에 밀린 요청도 함께 끝난다
+  assert.equal(stalled.killed, true);
+  assert.deepEqual(failures, ['Engine request timed out: update']);
+});
+
+test('engine runtime relaunches a failed engine for writes after the old process exits', async () => {
+  const transports = [];
+  class MockTransport extends EventEmitter {
+    constructor() { super(); transports.push(this); this.exited = Promise.resolve(); }
+    start() {}
+    request(op) { return Promise.resolve({ snapshot: { revision: transports.length, savedRevision: 0, notes: [], assets: [] }, op }); }
+  }
+  const runtime = createEngineRuntime({
+    dataDirectory: () => '/tmp/memoivy-runtime-test',
+    legacyNotesPath: () => undefined,
+    engineExecutable: () => '/tmp/memoivy-engine',
+    Transport: MockTransport,
+    fs: { mkdirSync() {}, chmodSync() {} },
+  });
+  await runtime.launch();
+  transports[0].emit('failure', new Error('Engine request timed out: update'));
+  const { runEngineRequest } = require('./engine_requests.cjs');
+  const result = await runEngineRequest(runtime, 'update', { baseRevision: 1, id: noteId, text: 'after stall' });
+  assert.equal(transports.length, 2);
+  assert.equal(result.op, 'update');
+});
+
+test('desktop wait budgets nest: renderer flush > peer RPC > engine request', () => {
+  const t = require('./timeouts.cjs');
+  assert.ok(t.PEER_REQUEST_TIMEOUT_MS > t.ENGINE_REQUEST_TIMEOUT_MS);
+  assert.ok(t.RENDERER_FLUSH_TIMEOUT_MS > 2 * t.PEER_REQUEST_TIMEOUT_MS);
+});

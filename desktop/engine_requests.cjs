@@ -3,12 +3,13 @@
 
 const { validateRequest } = require('./ipc_validation.cjs');
 
-const RECOVERY_OPS = new Set(['snapshot', 'readAsset', 'flush']);
-
-/** 검증한 요청을 엔진에 보낸다. 실패는 code·snapshot을 가진 Error로 던진다. */
+/**
+ * 검증한 요청을 엔진에 보낸다. 실패는 code·snapshot을 가진 Error로 던진다.
+ * 엔진이 죽었거나 시간 초과로 끊겼으면 먼저 다시 띄운다. 쓰기도 기준 revision으로 충돌을 판정하므로 새 엔진에 보내도 안전하다.
+ */
 function runEngineRequest(engine, op, params) {
   validateRequest(op, params);
-  return engine.request(op, params, { recover: RECOVERY_OPS.has(op), markFailureOnTransportError: true });
+  return engine.request(op, params, { recover: true, markFailureOnTransportError: true });
 }
 
 /** 사용자가 고른 파일 가져오기. 경로 선택은 호출한 프로세스의 대화상자가 맡는다. */

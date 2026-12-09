@@ -51,7 +51,16 @@ function createEngineRuntime({
     return engine;
   }
 
+  /** 끝난 엔진이 잠금을 놓을 때까지 기다린다. 끝나지 않으면 한도 뒤 새 엔진의 잠금 오류로 드러난다. */
+  async function awaitPreviousExit() {
+    if (!engine) return;
+    let timer;
+    await Promise.race([engine.exited, new Promise((resolve) => { timer = setTimeout(resolve, 2500); })]);
+    clearTimeout(timer);
+  }
+
   async function spawnAndReadSnapshot() {
+    await awaitPreviousExit();
     const dir = dataDirectory();
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     try { fs.chmodSync(dir, 0o700); } catch { /* ACL based platforms do not expose POSIX modes. */ }
