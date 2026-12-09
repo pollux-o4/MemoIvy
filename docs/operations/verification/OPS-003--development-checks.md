@@ -6,5 +6,5 @@
 - 캔버스 프레임·메모리 변화 판단은 OPS-004의 PERF 검사를 사용한다. 실제 GPU·Wayland 결과와 헤드리스 결과는 구별해 기록한다.
 - 배포 전 이력 검사는 `mise run check:secrets`를 사용한다. 커밋·푸시 훅 설치는 `mise run hooks:install`이다.
 - CI(`.github/workflows/ci.yml`)는 `dev`·`main` 푸시와 PR마다 위 mise 작업을 그대로 실행한다: 정적 점검·단위 테스트, Linux·Windows Electron e2e, 비밀정보 검사. 검사 추가·변경은 mise 작업에 하고 워크플로는 호출만 한다. 도구 준비는 `.github/actions/setup` 하나를 공유한다. e2e 실패 시 화면 캡처를 산출물로 올린다.
-- 의존성 갱신은 Dependabot이 주 1회 묶음 PR로 올리고, CI 통과 후 병합한다. 릴리스 흐름은 OPS-005.
+- 의존성 갱신은 Dependabot이 주 1회 묶음 PR로 올리고, CI 통과 후 squash로 병합하며 제목은 커밋 규칙(한국어 명사형)으로 다시 적는다. 봇 커밋 제목 `build(deps…)`는 커밋 규칙 검사에서 제외한다. 릴리스 흐름은 OPS-005.
 - 브랜치·출시 흐름: `decisions/release`의 current ADR.
