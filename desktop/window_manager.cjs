@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { homeToReplace, shouldShowLibrary, windowKey } = require('./window_policy.cjs');
+const { RENDERER_FLUSH_TIMEOUT_MS } = require('./timeouts.cjs');
 
 // 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
 const PIN_LEVEL = 'floating';
@@ -34,7 +35,7 @@ function createWindowManager({
   flushEngine,
   openExternal,
   getSnapshot = () => undefined,
-  closeTimeoutMs = 12000,
+  closeTimeoutMs = RENDERER_FLUSH_TIMEOUT_MS,
   pinning = inProcessPinning,
   homes,
   peers = { broadcast: () => {}, flushAll: async () => {} },

@@ -4,11 +4,13 @@ const { spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
 const { StringDecoder } = require('node:string_decoder');
 
+const { ENGINE_REQUEST_TIMEOUT_MS } = require('./timeouts.cjs');
+
 const PROTOCOL_VERSION = 1;
 const MAX_LINE_BYTES = 32 * 1024 * 1024;
 
 class EngineTransport extends EventEmitter {
-  constructor({ executable, args = [], env = process.env, timeoutMs = 15000, spawnProcess = spawn }) {
+  constructor({ executable, args = [], env = process.env, timeoutMs = ENGINE_REQUEST_TIMEOUT_MS, spawnProcess = spawn }) {
     super();
     this.executable = executable;
     this.args = args;
@@ -22,6 +24,8 @@ class EngineTransport extends EventEmitter {
     this.closed = false;
     this.closing = false;
     this.deadError = null;
+    /** 자식 프로세스가 끝나면 풀린다. 재기동은 이를 기다려 데이터 폴더 잠금(.memoivy.lock)과 겹치지 않는다. */
+    this.exited = Promise.resolve();
   }
 
   start() {
@@ -34,6 +38,7 @@ class EngineTransport extends EventEmitter {
       windowsHide: true,
     });
     this.child = child;
+    this.exited = new Promise((resolve) => child.once('exit', resolve));
     child.stdout.on('data', (chunk) => this.#onData(chunk));
     child.stdout.on('error', (error) => this.#fail(error));
     child.stderr.on('data', (chunk) => {
@@ -54,10 +59,8 @@ class EngineTransport extends EventEmitter {
     const id = cryptoRandomId();
     const payload = `${JSON.stringify({ version: PROTOCOL_VERSION, id, op, params })}\n`;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new Error(`Engine request timed out: ${op}`));
-      }, this.timeoutMs);
+      // 응답 없는 엔진은 이후 요청도 막으므로 통로 전체를 실패로 끝내 재기동 대상으로 만든다(대기 요청은 모두 같은 사유로 거절).
+      const timer = setTimeout(() => this.#fail(new Error(`Engine request timed out: ${op}`)), this.timeoutMs);
       this.pending.set(id, { resolve, reject, timer, op });
       this.child.stdin.write(payload, (error) => {
         if (!error) return;
