@@ -141,7 +141,12 @@ fn main() {
                 println!("{response}");
                 let _ = io::stdout().flush();
                 if !matches!(op.as_str(), "snapshot" | "flush" | "readAsset") {
-                    if let Ok(s) = engine.snapshot() {
+                    // 쓰기 결과에 이미 실린 스냅숏을 다시 알린다. 없을 때만 새로 읽는다(전체 직렬화 1회 절약).
+                    let snapshot = match result.get("snapshot") {
+                        Some(s) => Some(s.clone()),
+                        None => engine.snapshot().ok().map(|s| json!(s)),
+                    };
+                    if let Some(s) = snapshot {
                         println!("{}", json!({"version":1,"event":"snapshot","snapshot":s}));
                         let _ = io::stdout().flush();
                     }
