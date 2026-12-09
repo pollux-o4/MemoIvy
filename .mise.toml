@@ -47,7 +47,7 @@ description = "Git 전체 이력의 비밀정보 검사 (출력 마스킹)"
 run = "gitleaks git --redact --no-banner"
 
 [tasks."hooks:install"]
-description = "커밋 형식·비밀정보 Git 훅 활성화"
+description = "커밋 형식·비밀정보·푸시 전 검증(verify) Git 훅 활성화"
 run = "git config --local core.hooksPath .githooks"
 
 [tasks.check]
@@ -91,7 +91,18 @@ run_windows = "npm run test:e2e --"
 
 [tasks."check:web"]
 description = "웹·데스크톱 정적 점검: 린트, 미사용 코드, 모듈 경계, 중복"
-run = ["npm run lint", "npm run check:unused", "npm run check:deps", "npm run check:dupes", "cargo machete engine"]
+run = ["npm run lint", "npm run check:unused", "npm run check:deps", "npm run check:dupes", "scripts/optional-tool.sh cargo-machete cargo machete engine"]
+
+[tasks.verify]
+description = "병합 관문 정적·단위 검증. CI 정적 점검과 pre-push 훅이 같은 정의를 쓴다(SSoT)"
+run = [
+    "node scripts/commit-policy.mjs --range origin/main..HEAD",
+    "mise run check",
+    "mise run check:web",
+    "npm run typecheck",
+    "mise run test:web",
+    "mise run test:desktop",
+]
 
 [tasks.proto]
 description = "prototypes/ 정적 서버(공용): http://127.0.0.1:8790/<폴더>/"
