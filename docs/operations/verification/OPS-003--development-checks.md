@@ -1,6 +1,7 @@
 # OPS-003 · 개발 검증
 
 - 변경한 영역은 `mise tasks`와 OPS-004에서 대응 검사를 찾는다. 엔진은 `mise run test:engine`, 데스크톱 통신은 `mise run test:desktop`, 화면 규칙은 `mise run test:web`을 사용한다.
+- 테스트 시간 예산은 `vitest.config.ts` 한 곳이다(테스트당 단위 5초, e2e 30초, CI 실측 최댓값의 약 2배). 넘기면 멈춤·대기 누락·성능 퇴행으로 보고 고친다.
 - 타입·정적 검사는 `npm run typecheck`와 `mise run check:web`을 사용한다. 웹과 Storybook 배포 번들은 각각 `npm run build:web`, `npm run build:storybook`으로 확인한다.
 - 화면 상호작용과 접근성은 `mise run test:stories`, 실제 Electron 창과 저장 복원은 `mise run test:e2e`로 확인한다. Electron 검사는 합성 데이터와 가상 X 화면을 사용한다.
 - 캔버스 프레임·메모리 변화 판단은 OPS-004의 PERF 검사를 사용한다. 실제 GPU·Wayland 결과와 헤드리스 결과는 구별해 기록한다.
