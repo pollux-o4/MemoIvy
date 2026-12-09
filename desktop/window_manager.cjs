@@ -56,6 +56,8 @@ function createWindowManager({
   }
 
   function broadcastError(code, message) {
+    // 운영 오류의 단일 출구: 화면 알림과 함께 프로세스 로그에도 남겨 e2e·사용자 보고에서 원인을 볼 수 있게 한다.
+    console.error(`[MemoIvy ${code}] ${message}`);
     broadcast({ version: 1, event: 'error', error: { code, message, snapshot: getSnapshot() } });
   }
 

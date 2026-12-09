@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, chromium, type ElectronApplication, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
 const root = path.resolve(import.meta.dirname, '..');
 const attachmentHash = 'dc76b5742600dc4aa297c35649b08ed26ee3b9f7972166b061752681cb134eb8';
@@ -26,8 +26,25 @@ async function settle(page: Page): Promise<void> {
   let previous = '';
   await expect.poll(async () => { const now = await world(); const same = now === previous; previous = now; return same; }, { intervals: [120] }).toBe(true);
 }
+/** 실행한 앱(호스트 포함)의 최근 출력. 실패한 테스트에서만 보여 준다. 줄 수를 묶어 메모리를 일정하게 유지한다. */
+const APP_LOG_LINES = 200;
+const appLog: string[] = [];
+function captureOutput(app: ElectronApplication) {
+  const keep = (chunk: Buffer) => {
+    appLog.push(...chunk.toString().split('\n').filter(Boolean));
+    if (appLog.length > APP_LOG_LINES) appLog.splice(0, appLog.length - APP_LOG_LINES);
+  };
+  app.process().stdout?.on('data', keep);
+  app.process().stderr?.on('data', keep);
+}
+afterEach(({ task }) => {
+  if (task.result?.state === 'fail' && appLog.length > 0) console.error(`--- 앱 출력(최근 ${APP_LOG_LINES}줄) ---\n${appLog.join('\n')}`);
+  appLog.length = 0;
+});
+
 async function launch(dir = dataDir, { args = ['--ozone-platform=x11'], env = {} }: { args?: string[]; env?: Record<string, string> } = {}): Promise<{ app: ElectronApplication; library: Page }> {
   const app = await electron.launch({ args: [...args, '.'], cwd: root, env: { ...headlessEnv, ...env, MEMOIVY_DATA_DIR: dir, XDG_DATA_HOME: dir, SNAP_USER_DATA: '', MEMOIVY_RENDERER_URL: rendererUrl } as Record<string, string> });
+  captureOutput(app);
   const library = await app.firstWindow();
   await library.waitForSelector('.library-screen');
   return { app, library };
