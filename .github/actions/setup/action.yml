@@ -23,4 +23,4 @@ runs:
       run: npm ci
     - if: inputs.browsers == 'true'
       shell: bash
-      run: npx playwright install chromium --only-shell
+      run: mise run setup:browsers

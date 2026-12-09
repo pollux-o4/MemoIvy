@@ -25,19 +25,14 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: 커밋 메시지 규칙
-        run: node scripts/commit-policy.mjs --range origin/main..HEAD
       - uses: ./.github/actions/setup
         with:
           rust-components: rustfmt clippy
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-machete
-      - run: mise run check
-      - run: mise run check:web
-      - run: npm run typecheck
-      - run: mise run test:web
-      - run: mise run test:desktop
+      # 단계 목록은 mise verify 한 곳에 둔다. pre-push 훅도 같은 작업을 실행한다.
+      - run: mise run verify
 
   e2e:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}

@@ -1,3 +1,15 @@
 #!/usr/bin/env bash
+# 푸시 전 검증: CI 정적 점검과 같은 mise verify를 돌려 dev가 깨진 채 올라가지 않게 한다.
+# 이미 통과한 트리는 다시 검사하지 않는다(트리 해시 기록, 최근 50개로 제한). 작업 트리가 HEAD와 다르면 기록하지 않는다.
 set -euo pipefail
-exec mise run check:secrets
+mise run check:secrets
+tree=$(git rev-parse 'HEAD^{tree}')
+ledger="$(git rev-parse --git-dir)/memoivy-verified-trees"
+if [ -f "$ledger" ] && grep -qx "$tree" "$ledger"; then
+  echo "검증 생략: 이 트리는 이미 verify를 통과했다 ($tree)" >&2
+  exit 0
+fi
+mise run verify
+if git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+  { [ -f "$ledger" ] && tail -n 49 "$ledger"; echo "$tree"; } > "$ledger.tmp" && mv "$ledger.tmp" "$ledger"
+fi

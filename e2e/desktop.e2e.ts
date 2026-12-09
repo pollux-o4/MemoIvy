@@ -130,7 +130,8 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
   });
 
   // 검증: NOTE-001. Wayland 경로(MEMOIVY_PIN_HOST=1로 X11에서 재현): 고정한 창만 호스트 프로세스로 옮기고, 저장 전 초안을 잃지 않으며, 종료 뒤 호스트가 남지 않는다.
-  test('고정 창은 호스트 프로세스로 옮겨지고 초안·종료 정리를 지킨다', async () => {
+  // 고정 창 호스트는 Linux XWayland 경로라 Linux에서만 검증한다(자식 프로세스 확인도 pgrep).
+  test.skipIf(process.platform !== 'linux')('고정 창은 호스트 프로세스로 옮겨지고 초안·종료 정리를 지킨다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-pin-host-'));
     const hostPids = (pid: number) => new Promise<number[]>((resolve) => {
       const ps = spawn('pgrep', ['-P', String(pid), '-f', 'memoivy-role=pin-host']);
