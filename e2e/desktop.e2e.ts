@@ -103,6 +103,26 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     await quit(reopened.app);
   });
 
+  // 회귀: 저장이 끝나 dirty가 풀릴 때마다 '화면 떠남 저장'이 큐 밖에서 한 번 더 써, 부하 시 가짜 충돌을 냈다.
+  test('입력 후 멈추면 엔진 쓰기는 한 번이다(큐 밖 중복 저장 없음)', async () => {
+    const { app, library } = await launch();
+    await library.getByRole('button', { name: 'New' }).click();
+    await library.getByRole('menuitem', { name: /메모/ }).click();
+    const editor = await windowWith(app, '.editor-screen');
+    const revision = async () => (await editor.evaluate(() => window.memoivy.request('snapshot'))).snapshot.revision as number;
+    const typeAndSettle = async (text: string) => {
+      await editor.keyboard.type(text);
+      await expect.poll(() => editor.locator('.save-label').textContent(), { timeout: 10_000 }).toBe('저장됨');
+      await new Promise((r) => setTimeout(r, 800));
+    };
+    await editor.locator('.cm-content').click();
+    await typeAndSettle('첫 줄');
+    const before = await revision();
+    await typeAndSettle(' 이어 씀');
+    expect(await revision() - before).toBe(1);
+    await quit(app);
+  });
+
   // 검증: NOTE-001. 창이 늘어도 렌더러 프로세스는 하나를 함께 쓴다(메모리 상한).
   test('여러 메모 창이 렌더러 프로세스 하나를 함께 쓴다', async () => {
     const { app, library } = await launch();

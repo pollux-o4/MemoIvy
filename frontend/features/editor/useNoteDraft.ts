@@ -58,20 +58,21 @@ export function useNoteDraft(store: MemoStore, note: Note | undefined) {
   saveRef.current = save;
 
   const change = useCallback((value: string) => {
-    if (!dirty) { baseRevision.current = store.snapshot?.revision; if (note) baseText.current = note.text; }
     setDraft(value);
     setDirty(true);
     setError(null);
     latest.current = value;
     autosave.schedule(value);
-  }, [dirty, autosave, store.snapshot?.revision, note]);
+  }, [autosave]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 메모가 바뀌거나 화면을 떠날 때만, 떠나는 메모의 클로저로 마지막 초안을 저장한다.
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  // 화면을 떠날 때만 마지막 초안을 큐로 저장한다(편집기는 메모마다 다시 마운트된다: App의 key). 저장 성공(dirty 해제)마다 실행되면 큐 밖에서 낡은 기준으로 다시 써 오탐 충돌을 낸다.
   useEffect(() => () => {
-    if (!dirty) return;
+    if (!dirtyRef.current) return;
     autosave.cancel();
-    if (note && latest.current !== note.text) void store.updateNote(note, latest.current).catch(() => undefined);
-  }, [dirty, note?.id]);
+    void queue.save(latest.current);
+  }, [queue, autosave]);
 
   useEffect(() => store.bridge.onFlush(async () => {
     while (composing.current) await new Promise((resolve) => window.setTimeout(resolve, 25));
