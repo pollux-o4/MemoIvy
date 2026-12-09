@@ -584,14 +584,14 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
         return { zoom: transform.a, x: (140 - transform.e) / transform.a, y: (160 - transform.f) / transform.a };
       });
       const initial = await anchor();
-      const delta = initial.zoom > 1 ? 6 : -6;
+      const delta = initial.zoom > 1 ? 0.5 : -0.5; // 한 프레임 합계(ln 0.03)가 프레임 상한(0.06) 안쪽
       await canvas.locator('.canvas-board').evaluate((board, deltaY) => {
         const rect = board.getBoundingClientRect();
         for (let i = 0; i < 6; i += 1) board.dispatchEvent(new WheelEvent('wheel', {
           bubbles: true, cancelable: true, ctrlKey: true, deltaY, clientX: rect.left + 140, clientY: rect.top + 160,
         }));
       }, delta);
-      await expect.poll(async () => (await anchor()).zoom).toBeCloseTo(initial.zoom * Math.exp(-delta * .012 * 6), 4);
+      await expect.poll(async () => (await anchor()).zoom).toBeCloseTo(initial.zoom * Math.exp(-delta * 6 / 100), 4);
       const after = await anchor();
       expect(after.x).toBeCloseTo(initial.x, 2);
       expect(after.y).toBeCloseTo(initial.y, 2);

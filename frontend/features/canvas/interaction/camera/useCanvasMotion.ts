@@ -2,7 +2,7 @@ import { onMotionPreferenceChange, prefersReducedMotion } from '../../../../shar
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { CameraMotion, Coast, ZOOM_STEP, autopan, firstLayout, limitLead, LINK_SECONDS, linkProgress, panned, pulseSample, SIGNAL_SECONDS, zoomAt } from '../../model/motion';
-import type { Camera, Rect } from '../../model/motion';
+import type { Camera, CameraFeel, Rect } from '../../model/motion';
 import { WHEEL_PAN } from '../../model/wheel';
 
 type LinkSample = { progress: number; travel: number; alpha: number; creating: boolean; pulsing: boolean };
@@ -144,14 +144,14 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, cards: R
     motionRef.current?.to(value, false);
     publish(value);
   }, [publish]);
-  const animateTo = useCallback((target: Camera) => {
+  const animateTo = useCallback((target: Camera, feel: CameraFeel = 'glide') => {
     const board = host.current;
     if (!board) return;
     const rect = board.getBoundingClientRect();
     viewport.current = [rect.width, rect.height];
     if (!motionRef.current) motionRef.current = new CameraMotion(viewport.current);
     motionRef.current.current = cameraRef.current;
-    motionRef.current.to(target, animated);
+    motionRef.current.to(target, animated, feel);
     if (!animated) publish(motionRef.current.current);
     else schedule();
   }, [animated, host, publish, schedule]);
@@ -171,12 +171,11 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, cards: R
     pendingZoom.current = true;
     schedule();
   }, [schedule]);
-  /** 화면 거리만큼 이동. animated면 진행 중인 이동 목표에 이어 붙인다(GTK wheel_pan). */
-  const panBy = useCallback((delta: [number, number], smooth: boolean) => {
+  /** 화면 거리만큼 이동. 진행 중인 이동 목표에 이어 붙이고 feel로 반응 시간을 고른다(GTK wheel_pan). */
+  const panBy = useCallback((delta: [number, number], feel: CameraFeel) => {
     coastRef.current = null;
-    if (smooth) animateTo(limitLead(cameraRef.current, panned(motionTarget(), delta), MAX_WHEEL_LEAD));
-    else setCamera(panned(cameraRef.current, delta));
-  }, [animateTo, motionTarget, setCamera]);
+    animateTo(limitLead(cameraRef.current, panned(motionTarget(), delta), MAX_WHEEL_LEAD), feel);
+  }, [animateTo, motionTarget]);
   const startCoast = useCallback((velocity: [number, number]) => {
     coastRef.current = animated ? Coast.start(velocity) : null;
     if (coastRef.current) schedule();
