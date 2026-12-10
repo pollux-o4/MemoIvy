@@ -10,7 +10,7 @@ import { EditorContent } from './EditorContent';
 import { EditorToolbar } from './EditorToolbar';
 import { MarkdownSurface } from '../../shared/markdown/surface/MarkdownSurface';
 import { useEditorAssets } from './useEditorAssets';
-import { useWindowState } from '../../shared/useWindowFrame';
+import { useWindowState } from '../../shared/useWindowState';
 import { useNoteDraft } from './useNoteDraft';
 
 export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: string; onClose: () => void }) {
