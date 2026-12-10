@@ -92,6 +92,12 @@ function createWindowManager({
     if (!response.ok) throw new Error(response.message || 'Renderer could not save its draft');
   }
 
+  /** 종료할 때 열린 창들의 초안을 저장한다. 이미 닫혔거나 저장을 기다리는 사이 닫힌 창은 남은 초안이 없어 종료를 막지 않는다. */
+  async function flushOpenWindow(win) {
+    if (win.isDestroyed() || win.webContents.isDestroyed()) return;
+    await Promise.race([flushRenderer(win), new Promise((resolve) => win.once('closed', resolve))]);
+  }
+
   function ackFlush(sender, token, response) {
     const pending = pendingFlushAcks.get(token);
     if (!pending || pending.wc !== sender) return false;
@@ -339,7 +345,7 @@ function createWindowManager({
     broadcastError,
     assertSender,
     ackFlush,
-    flushAll: () => Promise.all([...[...windows].map((win) => flushRenderer(win)), peers.flushAll()]),
+    flushAll: () => Promise.all([...[...windows].map(flushOpenWindow), peers.flushAll()]),
     flushRenderer,
     windowState,
     toggleAlwaysOnTop,
