@@ -36,7 +36,8 @@ const toolbarField = StateField.define<ToolbarState>({
     if (pinned && pinned !== value.end) return { end: pinned, tooltip: toolbarFor(tr.state, pinned) };
     // 선택이 새로 바뀌면 다시 끝낸 자리부터 시도한다.
     if (tr.selection) return { end: 'head', tooltip: toolbarFor(tr.state, 'head') };
-    return tr.docChanged ? { end: value.end, tooltip: toolbarFor(tr.state, value.end) } : value;
+    // 선택은 그대로 두고 문서만 바뀌면(링크 주소 저장 등) 떠 있던 도구 모음만 다시 잰다. Esc로 닫은 것은 선택이 바뀔 때까지 닫혀 있다.
+    return tr.docChanged && value.tooltip ? { end: value.end, tooltip: toolbarFor(tr.state, value.end) } : value;
   },
   provide: (field) => showTooltip.from(field, (value) => value.tooltip),
 });
