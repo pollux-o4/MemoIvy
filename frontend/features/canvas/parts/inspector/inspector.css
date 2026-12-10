@@ -94,7 +94,7 @@
 .canvas-screen .inspector-delete:hover { background: color-mix(in srgb, var(--canvas-danger) 12%, transparent); }
 
 /* 정리 · 프로젝트로 옮기기 팝오버 */
-.canvas-screen .canvas-project-menu > .menu-popover { top: calc(100% + 4px); width: 248px; max-height: 280px; overflow-y: auto; }
+.canvas-screen .canvas-project-menu > .menu-popover { width: 248px; max-height: 280px; overflow-y: auto; }
 .canvas-screen .canvas-project-menu .menu-row { min-height: 36px; }
 .canvas-screen .project-menu-copy { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 

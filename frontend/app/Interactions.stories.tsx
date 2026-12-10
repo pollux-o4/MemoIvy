@@ -177,6 +177,32 @@ export const InspectorActions: Story = {
   },
 };
 
+const otherProjectSnapshot = (): Snapshot => {
+  const base = projectSnapshot();
+  const other: Note = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb5', text: '# 다른 프로젝트', color: 'green', modified: now, canvas: { position: [320, 0], next: [], done: false, parent: null, project: true } };
+  return { ...base, notes: [...base.notes, other] };
+};
+
+/** 스크롤하는 인스펙터 안에서도 메뉴가 잘리거나 패널을 밀지 않는다(UI-001). */
+export const InspectorProjectMenu: Story = {
+  render: () => frame(createMockBridge(otherProjectSnapshot()), 'canvas', projectId, [900, 420]),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByRole('article');
+    const memo = await selectCard(canvasElement, '하위 메모');
+    const trigger = await memo.findByRole('button', { name: '프로젝트로 옮기기' });
+    const panel = canvasElement.querySelector('.canvas-inspector') as HTMLElement;
+    trigger.scrollIntoView({ block: 'nearest' });
+    const before = [panel.scrollTop, panel.scrollHeight];
+    await userEvent.click(trigger);
+    const items = within(await memo.findByRole('menu', { name: '옮길 프로젝트 선택' })).getAllByRole('menuitem');
+    await expect([panel.scrollTop, panel.scrollHeight]).toEqual(before);
+    await waitFor(() => expect(items.every((item) => {
+      const { x, y, width, height } = item.getBoundingClientRect();
+      return item.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })).toBe(true));
+  },
+};
+
 const taskId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3';
 const taskSnapshot = (): Snapshot => {
   const note: Note = { id: taskId, text: '# 오늘 할 일\n- [ ] 장보기\n- [x] 메일 답장', color: 'green', modified: now, canvas: { position: [0, 0], next: [], done: false, parent: null } };

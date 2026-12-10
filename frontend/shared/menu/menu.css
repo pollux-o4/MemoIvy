@@ -1,3 +1,6 @@
 /* 트리거 아래 오른쪽 정렬 팝오버 메뉴. 표면·행 모양은 controls.css, 등장 모션은 motion.css. */
-.menu-anchor { position: relative; }
+.menu-anchor { position: relative; anchor-scope: --menu-trigger; }
 .menu-popover { position: absolute; z-index: 30; top: calc(100% + 5px); right: 0; width: max-content; min-width: 190px; max-width: calc(100vw - 16px); }
+/* 버튼에 붙는 메뉴(AnchoredMenu): 스크롤 영역 밖(fixed)에 두어 잘리거나 내용을 밀지 않고, 아래 자리가 모자라면 위로 뒤집는다(UI-001). */
+.menu-trigger { anchor-name: --menu-trigger; }
+.menu-popover.is-anchored { position: fixed; position-anchor: --menu-trigger; top: calc(anchor(bottom) + 5px); bottom: calc(var(--memoivy-frame-inset) + 6px); right: anchor(right); align-self: start; height: max-content; position-try-fallbacks: flip-block; }
