@@ -1,8 +1,8 @@
 import { onMotionPreferenceChange, prefersReducedMotion } from '../../../../shared/appearance';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { CameraMotion, Coast, ZOOM_STEP, autopan, firstLayout, limitLead, LINK_SECONDS, linkProgress, panned, pulseSample, SIGNAL_SECONDS, zoomAt } from '../../model/motion';
-import type { Camera, CameraFeel, Rect } from '../../model/motion';
+import { CameraMotion, Coast, ZOOM_STEP, autopan, limitLead, LINK_SECONDS, linkProgress, panned, pulseSample, SIGNAL_SECONDS, zoomAt } from '../../model/motion';
+import type { Camera, CameraFeel } from '../../model/motion';
 import { WHEEL_PAN } from '../../model/wheel';
 
 type LinkSample = { progress: number; travel: number; alpha: number; creating: boolean; pulsing: boolean };
@@ -10,7 +10,8 @@ type LinkSample = { progress: number; travel: number; alpha: number; creating: b
 const MAX_WHEEL_LEAD = WHEEL_PAN * 4;
 const restingLink: LinkSample = { progress: 1, travel: 1, alpha: 1, creating: false, pulsing: false };
 
-export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, cards: Rect[], selectedCards: Rect[]) {
+/** @param opening 보드 크기를 처음 알았을 때 한 번 묻는 시작 카메라. null이면 그대로 둔다. */
+export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, opening: (viewport: [number, number]) => Camera | null) {
   const [camera, setCameraState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [linkSamples, setLinkSamples] = useState<Record<string, LinkSample>>({});
   const [animated, setAnimated] = useState(() => typeof window === 'undefined' || !prefersReducedMotion());
@@ -23,9 +24,9 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, cards: R
   const frameRef = useRef<(now: number) => void>(() => undefined);
   const lastFrame = useRef<number | null>(null);
   const viewport = useRef<[number, number]>([0, 0]);
-  const didFirstLayout = useRef(false);
-  const latestLayout = useRef({ cards, selectedCards });
-  latestLayout.current = { cards, selectedCards };
+  const opened = useRef(false);
+  const latestOpening = useRef(opening);
+  latestOpening.current = opening;
 
   const pendingZoom = useRef(false);
   const publish = useCallback((next: Camera) => {
@@ -106,30 +107,19 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, cards: R
         motionRef.current = new CameraMotion(viewport.current);
         motionRef.current.current = cameraRef.current;
       }
-      if (didFirstLayout.current || !latestLayout.current.cards.length) return;
-      if (!latestLayout.current.selectedCards.length) { didFirstLayout.current = true; return; }
-      const initial = firstLayout(latestLayout.current.cards, latestLayout.current.selectedCards, viewport.current);
-      if (initial) {
-        didFirstLayout.current = true;
-        motionRef.current.to(initial, false);
-        publish(initial);
-      }
+      // 빈 캔버스로 열렸어도 한 번으로 친다: 첫 메모를 만들 때 화면이 튀지 않는다.
+      if (opened.current) return;
+      opened.current = true;
+      const initial = latestOpening.current(viewport.current);
+      if (!initial) return;
+      motionRef.current.to(initial, false);
+      publish(initial);
     };
     const observer = new ResizeObserver(layout);
     observer.observe(board);
     layout();
     return () => observer.disconnect();
   }, [host, publish]);
-
-  useLayoutEffect(() => {
-    if (didFirstLayout.current || viewport.current[0] <= 0 || viewport.current[1] <= 0 || !cards.length) return;
-    didFirstLayout.current = true;
-    if (!selectedCards.length) return;
-    const initial = firstLayout(cards, selectedCards, viewport.current);
-    if (!initial) return;
-    motionRef.current?.to(initial, false);
-    publish(initial);
-  }, [cards, selectedCards, publish]);
 
   // 취소한 예약은 ref도 비운다: StrictMode 재마운트처럼 ref가 살아남으면 schedule()이 영영 막힌다.
   useEffect(() => () => {

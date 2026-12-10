@@ -2,6 +2,8 @@ import '../frontend/styles.css';
 import type { Preview } from '@storybook/react-vite';
 
 const preview: Preview = {
+  // 앞 스토리가 남긴 화면 기억(캔버스 위치 등)이 다음 스토리로 새지 않게 한다.
+  beforeEach: () => { localStorage.clear(); },
   parameters: {
     layout: 'fullscreen',
     controls: { expanded: true },

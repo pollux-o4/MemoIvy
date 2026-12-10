@@ -1,8 +1,10 @@
 export type Camera = { x: number; y: number; zoom: number };
 export type Rect = { x: number; y: number; w: number; h: number };
+/** 화면 한가운데의 보드 좌표와 배율. 창 크기와 무관해 저장·복원의 기준이 된다. */
+export type View = { x: number; y: number; zoom: number };
 
-const MIN_ZOOM = 0.05;
-const MAX_ZOOM = 2;
+export const MIN_ZOOM = 0.05;
+export const MAX_ZOOM = 2;
 export const ZOOM_STEP = 1.25;
 const FIT_PADDING = 72;
 const AUTOPAN_EDGE = 36;
@@ -16,20 +18,27 @@ export function fitting(bounds: Rect, viewport: [number, number], padding = FIT_
   return centeredOn(bounds, viewport, clamped);
 }
 
-export function centeredOn(bounds: Rect, viewport: [number, number], zoom: number): Camera {
-  return {
-    x: bounds.x + bounds.w / 2 - viewport[0] / zoom / 2,
-    y: bounds.y + bounds.h / 2 - viewport[1] / zoom / 2,
-    zoom,
-  };
+export function cameraOf(view: View, viewport: [number, number]): Camera {
+  return { x: view.x - viewport[0] / view.zoom / 2, y: view.y - viewport[1] / view.zoom / 2, zoom: view.zoom };
 }
 
-function shows(camera: Camera, rect: Rect, viewport: [number, number], padding: number): boolean {
-  const left = (rect.x - camera.x) * camera.zoom;
-  const top = (rect.y - camera.y) * camera.zoom;
-  const right = (rect.x + rect.w - camera.x) * camera.zoom;
-  const bottom = (rect.y + rect.h - camera.y) * camera.zoom;
-  return left >= padding && top >= padding && right <= viewport[0] - padding && bottom <= viewport[1] - padding;
+export function viewOf(camera: Camera, viewport: [number, number]): View {
+  return { x: camera.x + viewport[0] / camera.zoom / 2, y: camera.y + viewport[1] / camera.zoom / 2, zoom: camera.zoom };
+}
+
+export function centeredOn(bounds: Rect, viewport: [number, number], zoom: number): Camera {
+  return cameraOf({ x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2, zoom }, viewport);
+}
+
+/** 사용자가 구분하지 못할 만큼(화면 1px·배율 0.1%) 같은 카메라인지. */
+export function sameCamera(a: Camera, b: Camera): boolean {
+  return Math.abs(a.x - b.x) * a.zoom < 1 && Math.abs(a.y - b.y) * a.zoom < 1 && Math.abs(a.zoom / b.zoom - 1) < 0.001;
+}
+
+function seesAny(camera: Camera, rects: Rect[], viewport: [number, number]): boolean {
+  const right = camera.x + viewport[0] / camera.zoom;
+  const bottom = camera.y + viewport[1] / camera.zoom;
+  return rects.some((rect) => rect.x < right && rect.x + rect.w > camera.x && rect.y < bottom && rect.y + rect.h > camera.y);
 }
 
 export function bounds(rects: Rect[]): Rect | null {
@@ -46,13 +55,16 @@ export function bounds(rects: Rect[]): Rect | null {
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
-export function firstLayout(rects: Rect[], selected: Rect[], viewport: [number, number]): Camera | null {
+/** 카드 전체가 들어오는 카메라. 카드가 없으면 null. */
+export function fitAll(rects: Rect[], viewport: [number, number]): Camera | null {
   const area = bounds(rects);
-  if (!area) return null;
-  let camera = fitting(area, viewport);
-  const focus = bounds(selected);
-  if (focus && !shows(camera, focus, viewport, 24)) camera = centeredOn(focus, viewport, 1);
-  return camera;
+  return area && fitting(area, viewport);
+}
+
+/** 캔버스를 열 때의 카메라: 기억한 화면을 잇되 카드가 하나도 안 보이면 전체를 맞춘다. 카드가 없으면 null(움직이지 않는다). */
+export function openingCamera(rects: Rect[], viewport: [number, number], saved?: View): Camera | null {
+  const restored = saved && cameraOf(saved, viewport);
+  return restored && seesAny(restored, rects, viewport) ? restored : fitAll(rects, viewport);
 }
 
 /** 화면 거리만큼 이동한다(GTK Camera::panned). */

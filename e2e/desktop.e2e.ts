@@ -24,7 +24,7 @@ let rendererUrl: string;
 async function settle(page: Page): Promise<void> {
   const world = () => page.locator('.canvas-world').evaluate((item) => (item as HTMLElement).style.transform);
   let previous = '';
-  await expect.poll(async () => { const now = await world(); const same = now === previous; previous = now; return same; }, { intervals: [120] }).toBe(true);
+  await expect.poll(async () => { const now = await world(); const same = now === previous; previous = now; return same; }, { intervals: [120], timeout: 5_000 }).toBe(true);
 }
 /** 실행한 앱(호스트 포함)의 최근 출력. 실패한 테스트에서만 보여 준다. 줄 수를 묶어 메모리를 일정하게 유지한다. */
 const APP_LOG_LINES = 200;
@@ -562,8 +562,9 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
         const matrix = new DOMMatrix(getComputedStyle(world).transform);
         return [matrix.a, matrix.e, matrix.f];
       });
-      await canvas.getByRole('button', { name: '확대', exact: true }).click();
-      await expect.poll(async () => (await camera())[0]).toBeGreaterThan(1.1);
+      const [fitted] = await camera();
+      await canvas.getByRole('button', { name: '축소', exact: true }).click();
+      await expect.poll(async () => (await camera())[0]).toBeLessThan(fitted * 0.9);
       await settle(canvas);
       const before = await camera();
       const enter = canvas.getByRole('button', { name: '복귀 프로젝트 프로젝트 들어가기', exact: true });
@@ -594,6 +595,70 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
       await mouseBack();
       await windowWith(app, '.library-screen');
       await expect.poll(() => app.windows().filter((page) => !page.isClosed() && page.url().includes('window=canvas')).length).toBe(0);
+    } finally {
+      await quit(app);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // 검증: PROJECT-001. 처음에는 전체가 보이고, 목록 왕복·재시작 뒤에는 단계별로 보던 화면이 이어진다(#31).
+  test('캔버스를 열면 전체를 맞추고 보던 화면을 이어 연다', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-start-view-'));
+    const project = 'd1000000-0000-4000-8000-000000000001';
+    writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([
+      { id: project, text: '먼 프로젝트', color: 'yellow', modified: 100, canvas: { project: true, position: [3000, 2000] } },
+      { id: 'd1000000-0000-4000-8000-000000000002', text: '바깥 메모', color: 'blue', modified: 100, canvas: { position: [4200, 2600] } },
+      { id: 'd1000000-0000-4000-8000-000000000003', text: '안쪽 메모', color: 'blue', modified: 100, canvas: { parent: project, position: [5000, 900] } },
+    ]));
+    let { app, library } = await launch(dir);
+    const openCanvas = async () => {
+      await library.getByRole('button', { name: '캔버스 열기', exact: true }).click();
+      const canvas = await windowWith(app, '.canvas-screen');
+      await canvas.locator('.canvas-note').first().waitFor();
+      return canvas;
+    };
+    /** 화면 한가운데의 보드 좌표와 배율. */
+    const view = (canvas: Page) => canvas.locator('.canvas-world').evaluate((world) => {
+      const { a, e, f } = new DOMMatrix(getComputedStyle(world).transform);
+      const board = document.querySelector('.canvas-board')?.getBoundingClientRect() as DOMRect;
+      return [a, (board.width / 2 - e) / a, (board.height / 2 - f) / a];
+    });
+    const near = (now: number[], before: number[]) => now.every((value, index) => Math.abs(value - before[index]) < (index === 0 ? 0.005 : 2));
+    const move = async (canvas: Page) => {
+      await canvas.getByRole('button', { name: '축소', exact: true }).click();
+      await settle(canvas);
+      await canvas.locator('.canvas-board').hover();
+      await canvas.mouse.wheel(0, 120);
+      await settle(canvas);
+      return view(canvas);
+    };
+    const enter = async (canvas: Page) => {
+      await canvas.getByRole('button', { name: '먼 프로젝트 프로젝트 들어가기', exact: true }).click();
+      await canvas.locator('.canvas-note').getByText('안쪽 메모', { exact: true }).waitFor();
+      await settle(canvas);
+    };
+    const insideBoard = (canvas: Page) => canvas.locator('.canvas-note').evaluateAll((cards) => {
+      const board = document.querySelector('.canvas-board')?.getBoundingClientRect() as DOMRect;
+      return cards.every((card) => { const r = card.getBoundingClientRect(); return r.left >= board.left && r.top >= board.top && r.right <= board.right && r.bottom <= board.bottom; });
+    });
+    try {
+      let canvas = await openCanvas();
+      expect(await insideBoard(canvas)).toBe(true);
+      const root = await move(canvas);
+      await enter(canvas);
+      expect(await insideBoard(canvas)).toBe(true);
+      const inner = await move(canvas);
+      // 저장을 기다리지 않고 바로 목록으로 간다(창을 닫는 순간에도 남아야 한다).
+      await canvas.getByRole('button', { name: '메모 목록', exact: true }).click();
+      library = await windowWith(app, '.library-screen');
+      canvas = await openCanvas();
+      expect(await view(canvas)).toSatisfy((now: number[]) => near(now, root));
+      await quit(app);
+      ({ app, library } = await launch(dir));
+      canvas = await openCanvas();
+      expect(await view(canvas)).toSatisfy((now: number[]) => near(now, root));
+      await enter(canvas);
+      expect(await view(canvas)).toSatisfy((now: number[]) => near(now, inner));
     } finally {
       await quit(app);
       rmSync(dir, { recursive: true, force: true });
@@ -1193,9 +1258,12 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
       await settle(canvas);
       // 전체 보기 버튼이 실제로 카메라를 옮긴다(클릭 이벤트가 '선택만 맞추기' 인자로 새던 회귀 방지).
       const zoomOf = () => canvas.locator('.canvas-world').evaluate((item) => (item as HTMLElement).style.transform);
-      const initial = await zoomOf();
+      const fitted = await zoomOf();
+      await canvas.getByRole('button', { name: '축소', exact: true }).click();
+      await expect.poll(zoomOf).not.toBe(fitted);
+      await settle(canvas);
       await canvas.getByRole('button', { name: '전체 보기' }).click();
-      await expect.poll(zoomOf).not.toBe(initial);
+      await expect.poll(zoomOf).toBe(fitted);
       await settle(canvas);
       // 포인터가 움직여도 접힌 카드의 조작 영역은 같은 화면 좌표를 유지한다.
       const branchHandle = checklist.locator('.card-branch');
