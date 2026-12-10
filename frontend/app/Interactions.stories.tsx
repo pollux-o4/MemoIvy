@@ -48,6 +48,28 @@ export const KeyboardFocus: Story = {
   },
 };
 
+const titleOnlySnapshot = (): Snapshot => {
+  const note: Note = { id: childId, text: 'Temp', color: 'yellow', modified: now, canvas: { position: [0, 0], next: [], done: false, parent: null } };
+  return { notes: [note], assets: [], revision: 1, savedRevision: 1, preferences: { expandedProjects: [], expandedNotes: [], navigation: {}, autoPrune: false } };
+};
+
+export const TitleOnlyCardSpacing: Story = {
+  render: () => frame(createMockBridge(titleOnlySnapshot()), 'library'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = await canvas.findByText('Temp');
+    const card = title.closest('.note-card') as HTMLElement;
+    const more = within(card).getByRole('button', { name: '더 보기' });
+    const box = card.getBoundingClientRect();
+    const gap = (el: Element) => { const r = el.getBoundingClientRect(); return [r.top - box.top, box.bottom - r.bottom]; };
+    const [titleTop, titleBottom] = gap(title);
+    const [moreTop, moreBottom] = gap(more);
+    await expect(Math.min(moreTop, moreBottom)).toBeGreaterThanOrEqual(6);
+    await expect(Math.abs(moreTop - moreBottom)).toBeLessThanOrEqual(1);
+    await expect(Math.abs(titleTop - titleBottom)).toBeLessThanOrEqual(1);
+  },
+};
+
 export const SaveFailure: Story = {
   render: () => {
     const mock = createMockBridge();

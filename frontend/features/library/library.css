@@ -34,12 +34,14 @@
 .note-card,.project-section { flex-shrink: 0; overflow: hidden; border: 0; border-radius: 12px; background: var(--memoivy-surface); box-shadow: inset 0 0 0 1px var(--memoivy-hairline); transition: box-shadow 140ms ease-out,background-color 140ms ease-out; }
 .note-card:hover { background: color-mix(in hsl,var(--memoivy-surface) 99.25%,white .75%); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--memoivy-text) 16%,transparent); }
 .note-card:hover .note-more, .note-card:focus-within .note-more { color: var(--memoivy-text); opacity: 1; }
-.card-row { display: flex; align-items: stretch; min-width: 0; }
+.card-row { display: flex; align-items: stretch; min-width: 0; min-height: 48px; }
+/* 제목만 있는 카드: 제목과 더 보기 버튼을 세로 가운데에 맞춰 위아래 여백을 같게 둔다. */
+.card-row:has(> .card-content > .card-title-row:only-child) > .card-menu-wrap { align-self: center; padding-top: 0; }
 .card-stripe { flex: 0 0 2px; width: 2px; align-self: stretch; margin: 10px 0 10px 10px; border-radius: 999px; background: var(--note-accent); }
 .card-open { min-width: 0; display: flex; border: 0; padding: 0; color: var(--memoivy-text); background: transparent; text-align: left; cursor: pointer; }
 .card-open:hover { background: transparent; }
 .card-open::after { content: ""; position: absolute; inset: 0; }
-.card-content { position: relative; min-width: 0; flex: 1; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.card-content { position: relative; min-width: 0; flex: 1; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .card-title-row { display: flex; align-items: center; gap: 8px; min-height: 18px; }
 .card-title-row .card-open { flex: 1; align-items: center; gap: 8px; min-height: inherit; }
 .card-title { min-width: 0; flex: 1; overflow: hidden; color: var(--memoivy-text); font-size: 1.04em; font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
