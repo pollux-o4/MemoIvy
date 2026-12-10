@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
+const { isExpanded } = require('./window_expansion.cjs');
 const { homeToReplace, shouldShowLibrary, windowKey } = require('./window_policy.cjs');
 const { RENDERER_FLUSH_TIMEOUT_MS } = require('./timeouts.cjs');
 
@@ -166,7 +167,7 @@ function createWindowManager({
   /** 렌더러 창 장식이 따르는 상태(DesktopBridge.onWindowState). */
   function windowState(win) {
     return {
-      maximized: win.isMaximized() || win.isFullScreen(),
+      maximized: isExpanded(win),
       rounded: windowFrame.rounded,
       alwaysOnTop: typeof win.isAlwaysOnTop === 'function' ? win.isAlwaysOnTop() : false,
     };

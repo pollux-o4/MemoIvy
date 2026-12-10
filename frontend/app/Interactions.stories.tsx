@@ -70,6 +70,30 @@ export const TitleOnlyCardSpacing: Story = {
   },
 };
 
+const expectMaximizeRoundTrip = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const button = await canvas.findByRole('button', { name: '최대화' });
+  const icon = button.innerHTML;
+  await userEvent.click(button);
+  const restore = await canvas.findByRole('button', { name: '이전 크기로 복원' });
+  await expect(restore.innerHTML).not.toBe(icon);
+  // 툴팁은 title(올리기 전) 또는 data-tip(올린 뒤)에 있다.
+  await userEvent.hover(restore);
+  await expect(restore.dataset.tip ?? restore.title).toBe('이전 크기로 복원');
+  await userEvent.click(restore);
+  await expect((await canvas.findByRole('button', { name: '최대화' })).innerHTML).toBe(icon);
+};
+
+export const MaximizeRestoreCanvas: Story = {
+  render: () => frame(createMockBridge(projectSnapshot()), 'canvas', undefined, [900, 600]),
+  play: async ({ canvasElement }) => expectMaximizeRoundTrip(canvasElement),
+};
+
+export const MaximizeRestoreLibrary: Story = {
+  render: () => frame(createMockBridge(librarySnapshot()), 'library'),
+  play: async ({ canvasElement }) => expectMaximizeRoundTrip(canvasElement),
+};
+
 export const SaveFailure: Story = {
   render: () => {
     const mock = createMockBridge();

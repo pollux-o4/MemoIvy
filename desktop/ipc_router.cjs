@@ -3,6 +3,7 @@
 const defaultFs = require('node:fs');
 const { validateWindowTarget, isId } = require('./ipc_validation.cjs');
 const { runEngineRequest, runLegacyImport, toEnvelope } = require('./engine_requests.cjs');
+const { toggleExpanded } = require('./window_expansion.cjs');
 
 /**
  * 렌더러 IPC 경계를 검증하고 엔진 실행·창 관리자에 위임한다.
@@ -70,7 +71,7 @@ function installIpc({
 
   const WINDOW_ACTIONS = {
     minimize: (win) => win.minimize(),
-    maximize: (win) => (win.isMaximized() ? win.unmaximize() : win.maximize()),
+    maximize: toggleExpanded,
     'toggle-always-on-top': (win) => windowManager.toggleAlwaysOnTop(win),
   };
 
