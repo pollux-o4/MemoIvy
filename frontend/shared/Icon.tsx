@@ -36,7 +36,6 @@ import up from './assets/icons/canvas/project/up.svg?raw';
 import fit from './assets/icons/canvas/zoom/fit.svg?raw';
 import zoomIn from './assets/icons/canvas/zoom/zoom-in.svg?raw';
 import zoomOut from './assets/icons/canvas/zoom/zoom-out.svg?raw';
-import format from './assets/icons/format/format.svg?raw';
 import heading1 from './assets/icons/format/heading1.svg?raw';
 import heading2 from './assets/icons/format/heading2.svg?raw';
 import bold from './assets/icons/format/bold.svg?raw';
@@ -68,7 +67,7 @@ const svgFiles = {
   canvasLink, link: canvasLink, signal, help, undo, redo, chevronRight, home, compass, pin,
   open, enter, arrow: enter, project, up, fit, zoomIn, zoomOut, close, maximize,
   minimize, restore, windowPin,
-  format, heading1, heading2, bold, italic, underline, strike, bullet, numbered, checklist,
+  heading1, heading2, bold, italic, underline, strike, bullet, numbered, checklist,
 } as const;
 
 type SvgName = keyof typeof svgFiles;
@@ -87,6 +86,12 @@ function innerSvg(svg: string): string {
   return svg
     .replace(/^\s*<svg\b[^>]*>/, '')
     .replace(/<\/svg>\s*$/, '');
+}
+
+/** CodeMirror 위젯처럼 React 밖에서 그리는 DOM용 아이콘 문자열. 모양은 Icon과 같다. */
+export function iconMarkup(name: IconName, size = 16): string {
+  const body = name in svgBodies ? svgBodies[name as SvgName] : '';
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 }
 
 export function Icon({ name, size = 20, ...props }: IconProps) {

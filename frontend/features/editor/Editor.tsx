@@ -12,8 +12,10 @@ import { MarkdownSurface } from '../../shared/markdown/surface/MarkdownSurface';
 import { useEditorAssets } from './useEditorAssets';
 import { useWindowState } from '../../shared/useWindowFrame';
 import { useNoteDraft } from './useNoteDraft';
-import { FORMAT_RUNNERS } from '../../shared/markdown/surface/formatting_keymap';
-import type { FormatId } from '../../shared/markdown/format_commands';
+import { activeFormats, FORMAT_COMMANDS } from '../../shared/markdown/surface/format_registry';
+import { type FormatId, LINE_FORMATS } from '../../shared/markdown/format_commands';
+import type { EditorState } from '@codemirror/state';
+import { LineFormatBar } from './LineFormatBar';
 
 export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: string; onClose: () => void }) {
   const note = store.notes.find((item) => item.id === noteId);
@@ -21,6 +23,7 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
   const [raw, setRaw] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
+  const [lineFormats, setLineFormats] = useState<ReadonlySet<FormatId>>(() => new Set());
   const { assetUrls, editorView, addFile } = useEditorAssets(store, draft.change, () => draft.latest.current);
   const saveLabel = useSaveLabel(store.saving || draft.dirty);
 
@@ -43,7 +46,12 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
     try { await store.removeNote(note.id); setDeleteConfirm(false); onClose(); }
     catch (reason) { draft.setError(reason instanceof Error ? reason.message : String(reason)); setDeleteConfirm(false); }
   };
-  const applyFormat = (id: FormatId) => { const view = editorView.current; if (view) FORMAT_RUNNERS[id](view); };
+  const applyFormat = (id: FormatId) => { const view = editorView.current; if (view) FORMAT_COMMANDS[id].run(view); };
+  // 키 입력마다 다시 그리지 않도록 커서 줄 서식이 실제로 바뀔 때만 상태를 고친다.
+  const trackLineFormats = (state: EditorState) => setLineFormats((current) => {
+    const next = activeFormats(state, LINE_FORMATS);
+    return next.size === current.size && [...next].every((id) => current.has(id)) ? current : next;
+  });
   const hasLinks = note && (note.canvas.next.length > 0 || store.notes.some((item) => item.canvas.next.includes(note.id)));
 
   const { alwaysOnTop } = useWindowState(store.bridge);
@@ -51,7 +59,7 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
 
   const accent = noteColor(note.color).accent;
   return <div className={`editor-screen note-${note.color}${alwaysOnTop ? ' is-pinned' : ''}`} style={{ '--note-accent': accent, '--markdown-code-tint': accent } as CSSProperties}>
-    <EditorToolbar note={note} pinned={alwaysOnTop} store={store} onClose={onClose} raw={raw} onToggleRaw={() => setRaw(!raw)} onDelete={() => setDeleteConfirm(true)} onColor={changeColor} onFormat={applyFormat}/>
+    <EditorToolbar note={note} pinned={alwaysOnTop} store={store} onClose={onClose} raw={raw} onToggleRaw={() => setRaw(!raw)} onDelete={() => setDeleteConfirm(true)} onColor={changeColor}/>
     <EditorContent onFile={(file, drop) => void addFile(file, draft.setError, drop)}>
       <MarkdownSurface
         value={draft.draft}
@@ -68,6 +76,7 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
         onComposing={draft.updateComposing}
         onExternal={(url) => { void store.bridge.openExternal(url); }}
         onViewImage={setViewingImage}
+        onStateChange={trackLineFormats}
       />
     </EditorContent>
     <footer className={`editor-status${draft.error ? ' save-error' : ''}`}>
@@ -77,7 +86,10 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
           <button className="primary" title="다른 창에서 고친 내용은 사라집니다" onClick={() => void draft.overwriteDraft()}>여기 쓴 내용 남기기</button>
           <button title="이 창에서 고친 내용은 사라집니다" onClick={draft.useRemoteVersion}>다른 창 내용으로 바꾸기</button>
         </> : <button className="primary" onClick={() => void draft.save()}>다시 시도</button>}
-      </> : <span key={saveLabel} className="save-label">{saveLabel}</span>}
+      </> : <>
+        <span key={saveLabel} className="save-label">{saveLabel}</span>
+        <LineFormatBar active={lineFormats} onFormat={applyFormat}/>
+      </>}
     </footer>
     {viewingImage && assetUrls[viewingImage] && <ImageViewer src={assetUrls[viewingImage]} alt={store.assets.find((asset) => asset.id === viewingImage)?.name ?? '이미지'} onClose={() => setViewingImage(null)}/>}
     {deleteConfirm && <ConfirmDialog

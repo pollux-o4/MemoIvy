@@ -10,12 +10,13 @@ import { EditorView, keymap, placeholder as hint } from '@codemirror/view';
 import { editorTheme } from './editor_theme';
 import { formattingKeymap } from './formatting_keymap';
 import { pendingFence } from './fence_input';
+import { selectionToolbar } from './selection_toolbar';
 import { liveMarkdown } from './live_markdown';
 import { linkPreview } from './link_preview/link_preview';
 import { externalLinkUrl, findLinkAt } from './link_preview/link_model';
 import type { ImageHandlers } from './image_tools/widget';
 
-export function MarkdownSurface({ value, onChange, raw, assetUrls, onReady, onComposing, onExternal, onViewImage, label = '메모 내용', placeholder, compact = false }: {
+export function MarkdownSurface({ value, onChange, raw, assetUrls, onReady, onComposing, onExternal, onViewImage, onStateChange, label = '메모 내용', placeholder, compact = false }: {
   value: string;
   /** 편집 영역의 접근성 이름. */
   label?: string;
@@ -29,14 +30,16 @@ export function MarkdownSurface({ value, onChange, raw, assetUrls, onReady, onCo
   onComposing: (value: boolean) => void;
   onExternal: (url: string) => void;
   onViewImage: (hash: string) => void;
+  /** 커서·선택·본문이 바뀐 뒤의 편집기 상태. 하단 줄 서식의 눌림 표시처럼 상태를 따라가는 바깥 UI가 쓴다. */
+  onStateChange?: (state: EditorState) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const rawMode = useMemo(() => new Compartment(), []);
   const hints = useMemo(() => new Compartment(), []);
   const hintExtensions = () => [EditorView.contentAttributes.of({ 'aria-label': label }), placeholder ? hint(placeholder) : []];
-  const callbacks = useRef({ onChange, onReady, onComposing, onExternal, onViewImage });
-  callbacks.current = { onChange, onReady, onComposing, onExternal, onViewImage };
+  const callbacks = useRef({ onChange, onReady, onComposing, onExternal, onViewImage, onStateChange });
+  callbacks.current = { onChange, onReady, onComposing, onExternal, onViewImage, onStateChange };
   // GTK 빼기는 문서에서 참조 줄만 지우므로 앱 쪽 추가 동작이 없다.
   const imageHandlers = useMemo<ImageHandlers>(() => ({ view: (hash) => callbacks.current.onViewImage(hash), extract: () => {} }), []);
 
@@ -47,6 +50,7 @@ export function MarkdownSurface({ value, onChange, raw, assetUrls, onReady, onCo
       history(), EditorView.lineWrapping, hints.of(hintExtensions()), markdown({ base: markdownLanguage }), syntaxHighlighting(markdownStyle), inlineStyling, editorTheme, linkPreview({ open: (url) => callbacks.current.onExternal(url) }),
       rawMode.of(raw ? [] : [liveMarkdown(assetUrls, imageHandlers)]),
       pendingFence,
+      selectionToolbar,
       Prec.highest(keymap.of(formattingKeymap())),
       keymap.of([...historyKeymap, ...defaultKeymap, indentWithTab]),
       EditorView.domEventHandlers({
@@ -62,7 +66,10 @@ export function MarkdownSurface({ value, onChange, raw, assetUrls, onReady, onCo
           return true;
         },
       }),
-      EditorView.updateListener.of((update) => { if (update.docChanged) callbacks.current.onChange(update.state.doc.toString()); }),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) callbacks.current.onChange(update.state.doc.toString());
+        if (update.docChanged || update.selectionSet) callbacks.current.onStateChange?.(update.state);
+      }),
     ] });
     const editor = new EditorView({ state, parent: host.current });
     view.current = editor;

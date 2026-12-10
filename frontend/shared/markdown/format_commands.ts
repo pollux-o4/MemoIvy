@@ -30,12 +30,14 @@ export type FormatId = keyof typeof FORMATS;
 
 export const FORMAT_IDS = Object.keys(FORMATS) as FormatId[];
 
-/** 서식 메뉴의 묶음: 제목 · 글자 · 목록. 링크는 주소를 직접 적어야 해 메뉴에 두지 않는다. */
-export const FORMAT_MENU_GROUPS: readonly (readonly FormatId[])[] = [
-  ['heading1', 'heading2'],
-  ['bold', 'italic', 'underline', 'strike'],
-  ['bullet', 'numbered', 'checklist'],
-];
+/** 글자를 선택하면 선택 위에 뜨는 도구 모음의 서식. */
+export const SELECTION_FORMATS: readonly FormatId[] = ['bold', 'italic', 'underline', 'strike', 'link'];
+
+/** 선택 없이 커서 줄에 거는 서식. 편집 창 하단 상태 줄에 늘 보인다. 체크 목록이 메모에서 가장 자주 쓰여 맨 앞이다. */
+export const LINE_FORMATS: readonly FormatId[] = ['checklist', 'bullet', 'numbered', 'heading1'];
+
+/** 툴팁 문구: `굵게 (Ctrl B)`. */
+export const formatTitle = (id: FormatId): string => `${FORMATS[id].label} (${menuHint(FORMATS[id].key)})`;
 
 /** `Ctrl+Shift+X` → CodeMirror `Mod-Shift-x`. */
 export const editorKey = (key: string): string => key.split('+').map((part) => part === 'Ctrl' ? 'Mod' : part.length === 1 ? part.toLowerCase() : part).join('-');
