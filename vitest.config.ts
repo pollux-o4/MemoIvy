@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -8,12 +9,14 @@ const UNIT_BUDGET_MS = 5_000;
 const E2E_BUDGET_MS = 30_000;
 /** e2e 준비(엔진 빌드·Vite 기동)는 테스트가 아니라 한 번 드는 비용이라 따로 둔다. */
 const E2E_SETUP_BUDGET_MS = 120_000;
+/** 파일마다 데이터 폴더와 가상 화면이 달라 동시에 돌린다(코어 둘에 앱 하나). Linux 밖은 앱들이 화면 포커스 하나를 다퉈 차례로 돌린다. */
+const E2E_WORKERS = process.platform === 'linux' ? Math.max(1, Math.floor(availableParallelism() / 2)) : 1;
 
 export default defineConfig({
   test: {
     projects: [
       { test: { name: 'unit', include: ['frontend/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node', testTimeout: UNIT_BUDGET_MS } },
-      { test: { name: 'e2e', include: ['e2e/**/*.e2e.ts'], environment: 'node', testTimeout: E2E_BUDGET_MS, hookTimeout: E2E_SETUP_BUDGET_MS, fileParallelism: false } },
+      { test: { name: 'e2e', include: ['e2e/**/*.e2e.ts'], environment: 'node', globalSetup: 'e2e/support/setup.ts', testTimeout: E2E_BUDGET_MS, hookTimeout: E2E_SETUP_BUDGET_MS, maxWorkers: E2E_WORKERS } },
     ],
   },
 });
