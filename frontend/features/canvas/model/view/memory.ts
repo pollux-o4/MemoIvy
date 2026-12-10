@@ -1,4 +1,4 @@
-import { MAX_ZOOM, MIN_ZOOM, type View } from './motion';
+import { MAX_ZOOM, MIN_ZOOM, type View } from '../motion';
 
 const KEY = 'memoivy:canvas-views';
 /** 최상위 범위의 저장 이름. 메모 ID와 겹치지 않는다. */

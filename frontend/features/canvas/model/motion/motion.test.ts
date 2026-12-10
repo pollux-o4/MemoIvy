@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { Coast, Spring, cameraOf, centeredOn, fitAll, fitting, openingCamera, pulseSample, sameCamera, viewOf, zoomAt } from './index';
+import { Coast, Spring, cameraOf, centeredOn, fitting, pulseSample, viewOf, zoomAt } from './index';
 
 test('critical spring advances monotonically and settles at its target', () => {
   const spring = new Spring(0, 1, 0.3, 1, 0.0005);
@@ -14,37 +14,19 @@ test('critical spring advances monotonically and settles at its target', () => {
   assert.equal(spring.value, 1);
 });
 
-test('fitting uses 72px padding, centers bounds and limits zoom', () => {
+test('fitting pads by 72px (less across narrow windows), centers bounds and limits zoom', () => {
   const camera = fitting({ x: 5000, y: 5000, w: 240, h: 156 }, [1000, 700]);
   assert.equal(camera.zoom, 1);
   assert.deepEqual(camera, centeredOn({ x: 5000, y: 5000, w: 240, h: 156 }, [1000, 700], 1));
   const huge = fitting({ x: 0, y: 0, w: 20_000, h: 20_000 }, [1000, 700]);
   assert.equal(huge.zoom, 0.05);
-});
-
-test('opening a canvas fits every card, resumes a saved view, and stays put when empty', () => {
-  const size: [number, number] = [1000, 700];
-  const cards = [{ x: 3000, y: 0, w: 200, h: 100 }, { x: 5300, y: 2000, w: 100, h: 100 }];
-  const fit = fitting({ x: 3000, y: 0, w: 2400, h: 2100 }, size);
-  assert.equal(openingCamera([], size, { x: 0, y: 0, zoom: 1 }), null);
-  assert.deepEqual(openingCamera(cards, size), fit);
-  const saved = { x: 3100, y: 50, zoom: 1.5 };
-  assert.deepEqual(openingCamera(cards, size, saved), cameraOf(saved, size));
-  assert.deepEqual(openingCamera(cards, size, { x: 4200, y: 1000, zoom: 1 }), fit, '카드 사이 빈 곳은 전체 맞춤');
+  assert.ok(Math.abs(fitting({ x: 0, y: 0, w: 1000, h: 100 }, [360, 600]).zoom - 0.3024) < 1e-9, '좁은 창은 가로 여백을 줄인다');
 });
 
 test('a view keeps its center when the window size changes', () => {
   const view = viewOf({ x: 100, y: 50, zoom: 0.5 }, [1000, 700]);
   assert.deepEqual(view, { x: 1100, y: 750, zoom: 0.5 });
   assert.deepEqual(viewOf(cameraOf(view, [400, 300]), [400, 300]), view);
-});
-
-test('sameCamera ignores differences below a pixel', () => {
-  const fit = fitAll([{ x: 0, y: 0, w: 240, h: 156 }], [1000, 700]);
-  assert.ok(fit);
-  assert.equal(sameCamera(fit, { ...fit, x: fit.x + 0.5 }), true);
-  assert.equal(sameCamera(fit, { ...fit, x: fit.x + 2 }), false);
-  assert.equal(sameCamera(fit, { ...fit, zoom: fit.zoom * 1.01 }), false);
 });
 
 test('coast slows exponentially, stops below threshold, and caps starting speed', () => {

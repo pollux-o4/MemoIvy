@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ViewMemory } from './view_memory';
+import { ViewMemory } from './memory';
 
 function fakeStorage(initial?: string) {
   let value = initial ?? null;

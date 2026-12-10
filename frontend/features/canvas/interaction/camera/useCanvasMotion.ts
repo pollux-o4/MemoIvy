@@ -2,7 +2,7 @@ import { onMotionPreferenceChange, prefersReducedMotion } from '../../../../shar
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { CameraMotion, Coast, ZOOM_STEP, autopan, limitLead, LINK_SECONDS, linkProgress, panned, pulseSample, SIGNAL_SECONDS, zoomAt } from '../../model/motion';
-import type { Camera, CameraFeel } from '../../model/motion';
+import type { Camera, CameraFeel, Viewport } from '../../model/motion';
 import { WHEEL_PAN } from '../../model/wheel';
 
 type LinkSample = { progress: number; travel: number; alpha: number; creating: boolean; pulsing: boolean };
@@ -10,8 +10,14 @@ type LinkSample = { progress: number; travel: number; alpha: number; creating: b
 const MAX_WHEEL_LEAD = WHEEL_PAN * 4;
 const restingLink: LinkSample = { progress: 1, travel: 1, alpha: 1, creating: false, pulsing: false };
 
-/** @param opening 보드 크기를 처음 알았을 때 한 번 묻는 시작 카메라. null이면 그대로 둔다. */
-export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, opening: (viewport: [number, number]) => Camera | null) {
+/** 보드 크기에 따라 카메라를 정하는 규칙(Strategy). 움직임은 카드·저장을 모르고 언제 물을지만 안다. */
+export type ViewportPolicy = {
+  /** 크기를 처음 알았을 때 한 번 묻는 시작 카메라. null이면 그대로 둔다. */
+  opened: (size: Viewport) => Camera | null;
+  resized: (camera: Camera, from: Viewport, to: Viewport) => Camera;
+};
+
+export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: ViewportPolicy) {
   const [camera, setCameraState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [linkSamples, setLinkSamples] = useState<Record<string, LinkSample>>({});
   const [animated, setAnimated] = useState(() => typeof window === 'undefined' || !prefersReducedMotion());
@@ -23,10 +29,10 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, opening:
   const raf = useRef<number | null>(null);
   const frameRef = useRef<(now: number) => void>(() => undefined);
   const lastFrame = useRef<number | null>(null);
-  const viewport = useRef<[number, number]>([0, 0]);
+  const viewport = useRef<Viewport>([0, 0]);
   const opened = useRef(false);
-  const latestOpening = useRef(opening);
-  latestOpening.current = opening;
+  const latestPolicy = useRef(policy);
+  latestPolicy.current = policy;
 
   const pendingZoom = useRef(false);
   const publish = useCallback((next: Camera) => {
@@ -101,19 +107,16 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, opening:
     const layout = () => {
       const rect = board.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const resized = rect.width !== viewport.current[0] || rect.height !== viewport.current[1];
-      viewport.current = [rect.width, rect.height];
-      if (!motionRef.current || resized) {
-        motionRef.current = new CameraMotion(viewport.current);
-        motionRef.current.current = cameraRef.current;
-      }
+      const previous = viewport.current;
+      const size: Viewport = [rect.width, rect.height];
+      if (motionRef.current && size[0] === previous[0] && size[1] === previous[1]) return;
+      const target = motionRef.current?.target ?? cameraRef.current;
+      viewport.current = size;
+      motionRef.current = new CameraMotion(size);
       // 빈 캔버스로 열렸어도 한 번으로 친다: 첫 메모를 만들 때 화면이 튀지 않는다.
-      if (opened.current) return;
+      const next = opened.current ? latestPolicy.current.resized(target, previous, size) : latestPolicy.current.opened(size);
       opened.current = true;
-      const initial = latestOpening.current(viewport.current);
-      if (!initial) return;
-      motionRef.current.to(initial, false);
-      publish(initial);
+      publish(next ?? target);
     };
     const observer = new ResizeObserver(layout);
     observer.observe(board);
@@ -135,16 +138,14 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, opening:
     publish(value);
   }, [publish]);
   const animateTo = useCallback((target: Camera, feel: CameraFeel = 'glide') => {
-    const board = host.current;
-    if (!board) return;
-    const rect = board.getBoundingClientRect();
-    viewport.current = [rect.width, rect.height];
-    if (!motionRef.current) motionRef.current = new CameraMotion(viewport.current);
+    if (!motionRef.current) return;
     motionRef.current.current = cameraRef.current;
     motionRef.current.to(target, animated, feel);
     if (!animated) publish(motionRef.current.current);
     else schedule();
-  }, [animated, host, publish, schedule]);
+  }, [animated, publish, schedule]);
+  /** 보드 크기. 아직 배치 전이면 null. */
+  const measured = useCallback((): Viewport | null => motionRef.current && viewport.current, []);
   const motionTarget = useCallback(() => motionRef.current?.target ?? cameraRef.current, []);
   const zoomByStep = useCallback((direction: 1 | -1) => {
     const [width, height] = viewport.current;
@@ -181,5 +182,5 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, opening:
   }, [animated, schedule]);
   const sampleForLink = useCallback((key: string) => linkSamples[key] ?? restingLink, [linkSamples]);
 
-  return { camera, cameraRef, setCamera, animateTo, motionTarget, zoomByStep, zoomAtScreen, panBy, startCoast, setAutopan, triggerLink, sampleForLink, animated };
+  return { camera, cameraRef, setCamera, animateTo, measured, motionTarget, zoomByStep, zoomAtScreen, panBy, startCoast, setAutopan, triggerLink, sampleForLink, animated };
 }

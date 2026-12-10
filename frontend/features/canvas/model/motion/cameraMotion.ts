@@ -1,5 +1,5 @@
 import { Spring } from './physics';
-import { type Camera, cameraOf, viewOf } from './geometry';
+import { type Camera, cameraOf, type Viewport, viewOf } from './geometry';
 
 /**
  * 카메라 감각 SSoT: 모든 카메라 움직임은 같은 스프링을 쓰고 반응 시간(주기, 초)만 고른다.
@@ -11,9 +11,9 @@ export type CameraFeel = keyof typeof CAMERA_FEEL;
 export class CameraMotion {
   current: Camera;
   private springs: [Spring, Spring, Spring] | null = null;
-  private readonly viewport: [number, number];
+  private readonly viewport: Viewport;
 
-  constructor(viewport: [number, number]) {
+  constructor(viewport: Viewport) {
     this.viewport = viewport;
     this.current = { x: 0, y: 0, zoom: 1 };
   }
@@ -54,7 +54,7 @@ export class CameraMotion {
   }
 }
 
-function cameraValues(camera: Camera, viewport: [number, number]): [number, number, number] {
+function cameraValues(camera: Camera, viewport: Viewport): [number, number, number] {
   const { x, y, zoom } = viewOf(camera, viewport);
   return [Math.log(zoom), x, y];
 }
