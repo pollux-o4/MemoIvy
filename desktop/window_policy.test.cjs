@@ -66,6 +66,7 @@ function mainHarness() {
   const created = [];
   const flushed = [];
   let flushEngine = async () => {};
+  let ackRenderer = true;
   let manager;
   class FakeWindow extends EventEmitter {
     constructor() {
@@ -78,7 +79,7 @@ function mainHarness() {
       this.webContents.send = (channel, payload) => {
         if (channel === 'memoivy:flush') {
           flushed.push(this);
-          manager.ackFlush(this.webContents, payload, { ok: true });
+          if (ackRenderer) manager.ackFlush(this.webContents, payload, { ok: true });
         }
       };
       created.push(this);
@@ -110,10 +111,13 @@ function mainHarness() {
     isApprovedFrame: () => true,
     flushEngine: () => flushEngine(),
     openExternal: () => {},
+    closeTimeoutMs: 1_000,
   });
   return {
     createWindow: manager.createWindow,
     requestWindowClose: manager.requestWindowClose,
+    flushAll: manager.flushAll,
+    muteRenderer: () => { ackRenderer = false; },
     created,
     flushed,
     setFlush: (fn) => { flushEngine = fn; },
@@ -178,4 +182,24 @@ test('replacement upgrades an in-flight hide to a real close', async () => {
   await settle();
   assert.equal(library.isDestroyed(), true);
   assert.equal(h.created.length, 3);
+});
+
+test('quit flush skips a window whose contents are already gone', async () => {
+  const h = mainHarness();
+  const library = h.createWindow('library');
+  const note = h.createWindow('note', '1');
+  note.webContents.isDestroyed = () => true;
+  await h.flushAll();
+  assert.deepEqual(h.flushed, [library]);
+});
+
+test('quit flush does not wait for a window that closes before acknowledging', async () => {
+  const h = mainHarness();
+  const note = h.createWindow('note', '1');
+  h.muteRenderer();
+  const flushing = h.flushAll();
+  note.destroyed = true;
+  note.emit('closed');
+  const pending = Symbol('pending');
+  assert.notEqual(await Promise.race([flushing, settle().then(() => pending)]), pending);
 });

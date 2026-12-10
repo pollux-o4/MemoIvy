@@ -1,35 +1,36 @@
 export type Camera = { x: number; y: number; zoom: number };
+/** 보드의 화면 크기(px). */
+export type Viewport = [number, number];
 export type Rect = { x: number; y: number; w: number; h: number };
+/** 화면 한가운데의 보드 좌표와 배율. 창 크기와 무관해 저장·복원의 기준이 된다. */
+export type View = { x: number; y: number; zoom: number };
 
-const MIN_ZOOM = 0.05;
-const MAX_ZOOM = 2;
+export const MIN_ZOOM = 0.05;
+export const MAX_ZOOM = 2;
 export const ZOOM_STEP = 1.25;
+/** 맞춤 여백(화면 px). 세로는 아래 도구 막대를 피하고, 가로는 좁은 창에서 비율로 줄인다. */
 const FIT_PADDING = 72;
+const FIT_PADDING_RATIO = 0.08;
 const AUTOPAN_EDGE = 36;
 const AUTOPAN_SPEED = 900;
 
-export function fitting(bounds: Rect, viewport: [number, number], padding = FIT_PADDING): Camera {
-  const width = Math.max(viewport[0] - padding * 2, 1);
-  const height = Math.max(viewport[1] - padding * 2, 1);
+export function fitting(bounds: Rect, viewport: Viewport): Camera {
+  const width = Math.max(viewport[0] - Math.min(FIT_PADDING, viewport[0] * FIT_PADDING_RATIO) * 2, 1);
+  const height = Math.max(viewport[1] - FIT_PADDING * 2, 1);
   const zoom = Math.min(width / Math.max(bounds.w, 1), height / Math.max(bounds.h, 1), 1);
-  const clamped = Math.max(MIN_ZOOM, Math.min(zoom, 1));
-  return centeredOn(bounds, viewport, clamped);
+  return centeredOn(bounds, viewport, Math.max(MIN_ZOOM, zoom));
 }
 
-export function centeredOn(bounds: Rect, viewport: [number, number], zoom: number): Camera {
-  return {
-    x: bounds.x + bounds.w / 2 - viewport[0] / zoom / 2,
-    y: bounds.y + bounds.h / 2 - viewport[1] / zoom / 2,
-    zoom,
-  };
+export function cameraOf(view: View, viewport: Viewport): Camera {
+  return { x: view.x - viewport[0] / view.zoom / 2, y: view.y - viewport[1] / view.zoom / 2, zoom: view.zoom };
 }
 
-function shows(camera: Camera, rect: Rect, viewport: [number, number], padding: number): boolean {
-  const left = (rect.x - camera.x) * camera.zoom;
-  const top = (rect.y - camera.y) * camera.zoom;
-  const right = (rect.x + rect.w - camera.x) * camera.zoom;
-  const bottom = (rect.y + rect.h - camera.y) * camera.zoom;
-  return left >= padding && top >= padding && right <= viewport[0] - padding && bottom <= viewport[1] - padding;
+export function viewOf(camera: Camera, viewport: Viewport): View {
+  return { x: camera.x + viewport[0] / camera.zoom / 2, y: camera.y + viewport[1] / camera.zoom / 2, zoom: camera.zoom };
+}
+
+export function centeredOn(bounds: Rect, viewport: Viewport, zoom: number): Camera {
+  return cameraOf({ x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2, zoom }, viewport);
 }
 
 export function bounds(rects: Rect[]): Rect | null {
@@ -44,15 +45,6 @@ export function bounds(rects: Rect[]): Rect | null {
     bottom = Math.max(bottom, rect.y + rect.h);
   }
   return { x: left, y: top, w: right - left, h: bottom - top };
-}
-
-export function firstLayout(rects: Rect[], selected: Rect[], viewport: [number, number]): Camera | null {
-  const area = bounds(rects);
-  if (!area) return null;
-  let camera = fitting(area, viewport);
-  const focus = bounds(selected);
-  if (focus && !shows(camera, focus, viewport, 24)) camera = centeredOn(focus, viewport, 1);
-  return camera;
 }
 
 /** 화면 거리만큼 이동한다(GTK Camera::panned). */
@@ -77,7 +69,7 @@ export function zoomAt(camera: Camera, screen: [number, number], zoom: number): 
   return { x: worldX - screen[0] / clamped, y: worldY - screen[1] / clamped, zoom: clamped };
 }
 
-export function autopan(screen: [number, number], viewport: [number, number], elapsed: number): [number, number] {
+export function autopan(screen: [number, number], viewport: Viewport, elapsed: number): [number, number] {
   const axis = (position: number, size: number): number => {
     if (position < AUTOPAN_EDGE) return -Math.min((AUTOPAN_EDGE - position) / AUTOPAN_EDGE, 1);
     if (position > size - AUTOPAN_EDGE) return Math.min((position - size + AUTOPAN_EDGE) / AUTOPAN_EDGE, 1);

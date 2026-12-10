@@ -57,7 +57,7 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
   const { activeScope, scopedProject } = scopeState;
   const notes = useMemo(() => store.notes.filter((note) => (note.canvas.parent ?? null) === activeScope), [store.notes, activeScope]);
   const { noteById, positions, cardRects, selectedRects } = useCanvasLayout(notes, draftPositions, selected);
-  const { motion, camera, triggerLink, reveal, fitView, resetZoom } = useCanvasCamera({ host, notes, noteById, scope: activeScope, cardRects, selected, selectedRects, idle: mode === 'idle' });
+  const { motion, camera, triggerLink, reveal, fitView, resetZoom } = useCanvasCamera({ host, allNotes: store.notes, notes, noteById, scope: activeScope, cardRects, selected, selectedRects, idle: mode === 'idle' });
   const commands = useCanvasCommands({ store, notes, positions, selected, activeScope, setDraftPositions: setPendingPositions, triggerLink });
   const clipboard = useCanvasClipboard({ store, notes, positions, selected, activeScope, onPasted: (ids) => selectAndReveal(ids) });
   const movable = (target: string, ids: string[]) => canMoveInto(target, ids, store.notes);

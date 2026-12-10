@@ -17,7 +17,7 @@ const requestedScenario = process.argv.find((arg) => arg.startsWith('--scenario=
 const selectedScenes = scenes.filter(([, setup]) => !requestedScenario || requestedScenario === setup);
 if (!selectedScenes.length) throw new Error(`Unknown scenario: ${requestedScenario}`);
 
-const storybook = await serveStorybook({ build: !process.argv.includes('--no-build') });
+const storybook = await serveStorybook({ build: process.argv.includes('--no-build') ? false : 'auto' });
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.goto(`${storybook.url}/iframe.html?id=${STORY}&viewMode=story`);
@@ -95,6 +95,9 @@ const scenario = (name, setup) => page.evaluate(async ({ name, setup, FRAMES }) 
 
 let failed = false;
 for (const [name, setup] of selectedScenes) {
+  // 앞 장면이 남긴 위치·배율에 흔들리지 않게 장면마다 캔버스를 처음 연 화면(전체 보기)에서 시작한다.
+  await page.getByRole('button', { name: '전체 보기' }).click();
+  await page.waitForTimeout(1500);
   const runs = [];
   for (let k = 0; k < RUNS; k++) runs.push(await scenario(name, setup));
   // 부하에 흔들리는 측정이라 세 번 중 중앙값으로 판정한다.

@@ -7,12 +7,13 @@ export function CanvasDock({ count, links, zoom, saving, error, canUndo, canRedo
 }) {
   const saveLabel = useSaveLabel(saving);
   const status = error ? '저장 실패' : saveLabel;
+  const percent = `${Math.round(zoom * 100)}%`;
   return <footer className="canvas-dock floating">
     <button aria-label="되돌리기" title="되돌리기 · Ctrl+Z" onClick={onUndo} disabled={!canUndo}><Icon name="undo"/></button>
     <button aria-label="다시 실행" title="다시 실행 · Ctrl+Shift+Z" onClick={onRedo} disabled={!canRedo}><Icon name="redo"/></button>
     <i/>
     <button aria-label="축소" title="축소 · Ctrl+-" onClick={() => onZoom(-1)}><Icon name="zoomOut"/></button>
-    <button className="zoom-value" title="100%로 보기 · Ctrl+0" aria-label="100%로 보기" onClick={onReset}>{Math.round(zoom * 100)}%</button>
+    <button className="zoom-value" title="100%로 보기 · Ctrl+0" aria-label={`${percent}, 100%로 보기`} onClick={onReset}>{percent}</button>
     <button aria-label="확대" title="확대 · Ctrl++" onClick={() => onZoom(1)}><Icon name="zoomIn"/></button>
     <button className="canvas-fit-button" title="전체 보기 · Shift+1" aria-label="전체 보기" onClick={onFit}><Icon name="fit"/></button>
     <i/>
