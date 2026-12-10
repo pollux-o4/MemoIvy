@@ -48,7 +48,8 @@ jobs:
       - uses: ./.github/actions/setup
       - if: runner.os == 'Linux'
         run: |
-          sudo apt-get update && sudo apt-get install -y xvfb
+          # 러너에 이미 있으면 apt 갱신(8~18초)을 건너뛴다.
+          { command -v Xvfb && command -v xvfb-run; } || { sudo apt-get update && sudo apt-get install -y xvfb; }
           # Ubuntu 24.04 AppArmor가 비특권 user namespace를 막아 Chromium 샌드박스가 뜨지 않는다. 앱 샌드박스는 끄지 않는다.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: mise run test:e2e
