@@ -69,6 +69,27 @@ export const EditorPinned: Story = {
     expect(await canvas.findByRole('menuitemcheckbox', { name: '항상 위에 고정' })).toHaveAttribute('aria-checked', 'true');
   },
 };
+const formatNoteId = '00000000-0000-4000-8000-000000000008';
+const formatSnapshot = (): Snapshot => ({
+  notes: [{ id: formatNoteId, text: '장보기', color: 'yellow', modified: 1794583991, canvas: { position: [0, 0], next: [], done: false, parent: null } }],
+  assets: [], revision: 1, savedRevision: 1, preferences: { expandedProjects: [], expandedNotes: [], navigation: {}, autoPrune: false },
+});
+/** 이슈 #17: 문법을 몰라도 서식 메뉴에서 고르면 커서 줄에 같은 명령이 적용된다. */
+export const EditorFormatMenu: Story = {
+  render: () => previewApp('note', formatNoteId, formatSnapshot()),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: '서식' }));
+    const menu = await canvas.findByRole('menu', { name: '서식' });
+    const rows = within(menu).getAllByRole('menuitem').map((row) => row.textContent);
+    await expect(rows).toEqual(['제목Ctrl 1', '소제목Ctrl 2', '굵게Ctrl B', '기울임Ctrl I', '밑줄Ctrl U', '취소선Ctrl ⇧ X', '글머리표Ctrl ⇧ 8', '번호 목록Ctrl ⇧ 7', '체크 목록Ctrl ⇧ 9']);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: /체크 목록/ }));
+    await expect(canvas.queryByRole('menu', { name: '서식' })).toBeNull();
+    const content = canvasElement.querySelector('.cm-content') as HTMLElement;
+    await waitFor(() => expect(content.querySelector('[role="checkbox"]')).not.toBeNull());
+    await expect(document.activeElement).toBe(content);
+  },
+};
 export const Canvas: Story = { render: () => previewApp('canvas') };
 export const Files: Story = { render: () => previewApp('files', undefined, makeSnapshot()) };
 export const Settings: Story = { render: () => previewApp('settings') };

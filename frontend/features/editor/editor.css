@@ -26,3 +26,5 @@
 .editor-status.save-error button.primary:hover { background: color-mix(in srgb,var(--note-text) 86%,transparent); }
 .editor-status button { padding: 2px 6px; border: 0; border-radius: 5px; color: var(--note-text); background: color-mix(in srgb,var(--note-text) 7%,transparent); cursor: pointer; font-size: 10px; }
 .editor-status button:hover { background: color-mix(in srgb,var(--note-text) 12%,transparent); }
+/* 서식 메뉴: 낮은 메모 창에서도 모든 항목에 닿도록 창 높이 안에서 스크롤한다. */
+.format-menu .menu-popover { max-height: calc(100vh - 56px); overflow-y: auto; }

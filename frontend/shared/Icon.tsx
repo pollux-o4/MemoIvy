@@ -36,6 +36,16 @@ import up from './assets/icons/canvas/project/up.svg?raw';
 import fit from './assets/icons/canvas/zoom/fit.svg?raw';
 import zoomIn from './assets/icons/canvas/zoom/zoom-in.svg?raw';
 import zoomOut from './assets/icons/canvas/zoom/zoom-out.svg?raw';
+import format from './assets/icons/format/format.svg?raw';
+import heading1 from './assets/icons/format/heading1.svg?raw';
+import heading2 from './assets/icons/format/heading2.svg?raw';
+import bold from './assets/icons/format/bold.svg?raw';
+import italic from './assets/icons/format/italic.svg?raw';
+import underline from './assets/icons/format/underline.svg?raw';
+import strike from './assets/icons/format/strike.svg?raw';
+import bullet from './assets/icons/format/bullet.svg?raw';
+import numbered from './assets/icons/format/numbered.svg?raw';
+import checklist from './assets/icons/format/checklist.svg?raw';
 import close from './assets/icons/window/close.svg?raw';
 import maximize from './assets/icons/window/maximize.svg?raw';
 import minimize from './assets/icons/window/minimize.svg?raw';
@@ -58,6 +68,7 @@ const svgFiles = {
   canvasLink, link: canvasLink, signal, help, undo, redo, chevronRight, home, compass, pin,
   open, enter, arrow: enter, project, up, fit, zoomIn, zoomOut, close, maximize,
   minimize, restore, windowPin,
+  format, heading1, heading2, bold, italic, underline, strike, bullet, numbered, checklist,
 } as const;
 
 type SvgName = keyof typeof svgFiles;

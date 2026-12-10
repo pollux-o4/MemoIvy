@@ -6,8 +6,10 @@ import { WindowHeader } from '../../shared/WindowHeader';
 import type { Note } from '../../shared/engine_contract';
 import type { MemoStore } from '../../shared/useMemoivy';
 import { ColorPalette } from './ColorPalette';
+import { FormatMenu } from './FormatMenu';
+import type { FormatId } from '../../shared/markdown/format_commands';
 
-export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete, onColor, pinned }: {
+export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete, onColor, onFormat, pinned }: {
   note: Note;
   /** 창 항상 위 고정 상태. 구독은 Editor 한 곳에서만 한다. */
   pinned: boolean;
@@ -17,11 +19,13 @@ export function EditorToolbar({ note, store, onClose, raw, onToggleRaw, onDelete
   onToggleRaw: () => void;
   onDelete: () => void;
   onColor: (color: string) => void;
+  onFormat: (id: FormatId) => void;
 }) {
   const [menu, setMenu] = useState(false);
   const { root, trigger } = useMenu(menu, () => setMenu(false));
   const togglePin = () => store.bridge.windowAction('toggle-always-on-top');
   const actions = <div className="editor-tools menu-anchor" ref={root}>
+    <FormatMenu onFormat={onFormat}/>
     <MorphMenu tone="quiet" className="note-nav" label="이동" title="캔버스나 메모 목록으로 이동" trigger={() => <span className="morph-turn"><Icon name="compass"/></span>} choices={[
       { key: 'canvas', icon: 'canvas', label: '캔버스', onSelect: () => void store.bridge.openWindow('canvas', note.id) },
       { key: 'library', icon: 'note', label: '메모 목록', onSelect: () => void store.bridge.openWindow('library') },

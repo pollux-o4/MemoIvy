@@ -12,6 +12,8 @@ import { MarkdownSurface } from '../../shared/markdown/surface/MarkdownSurface';
 import { useEditorAssets } from './useEditorAssets';
 import { useWindowState } from '../../shared/useWindowFrame';
 import { useNoteDraft } from './useNoteDraft';
+import { FORMAT_RUNNERS } from '../../shared/markdown/surface/formatting_keymap';
+import type { FormatId } from '../../shared/markdown/format_commands';
 
 export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: string; onClose: () => void }) {
   const note = store.notes.find((item) => item.id === noteId);
@@ -41,6 +43,7 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
     try { await store.removeNote(note.id); setDeleteConfirm(false); onClose(); }
     catch (reason) { draft.setError(reason instanceof Error ? reason.message : String(reason)); setDeleteConfirm(false); }
   };
+  const applyFormat = (id: FormatId) => { const view = editorView.current; if (view) FORMAT_RUNNERS[id](view); };
   const hasLinks = note && (note.canvas.next.length > 0 || store.notes.some((item) => item.canvas.next.includes(note.id)));
 
   const { alwaysOnTop } = useWindowState(store.bridge);
@@ -48,7 +51,7 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
 
   const accent = noteColor(note.color).accent;
   return <div className={`editor-screen note-${note.color}${alwaysOnTop ? ' is-pinned' : ''}`} style={{ '--note-accent': accent, '--markdown-code-tint': accent } as CSSProperties}>
-    <EditorToolbar note={note} pinned={alwaysOnTop} store={store} onClose={onClose} raw={raw} onToggleRaw={() => setRaw(!raw)} onDelete={() => setDeleteConfirm(true)} onColor={changeColor}/>
+    <EditorToolbar note={note} pinned={alwaysOnTop} store={store} onClose={onClose} raw={raw} onToggleRaw={() => setRaw(!raw)} onDelete={() => setDeleteConfirm(true)} onColor={changeColor} onFormat={applyFormat}/>
     <EditorContent onFile={(file, drop) => void addFile(file, draft.setError, drop)}>
       <MarkdownSurface
         value={draft.draft}
