@@ -1,7 +1,8 @@
 // 테스트 공용: 현재 코드로 Storybook 정적 빌드 → 빈 포트(127.0.0.1)에 띄운다.
 // 개발 서버(감시자)는 파일 수 한계로 옛 코드를 보여 줄 수 있어 검사는 항상 새 빌드로 한다.
-import { spawn } from 'node:child_process';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 
@@ -17,12 +18,39 @@ export const run = (command, commandArgs) => new Promise((done) => {
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
-/** build=false면 기존 storybook-static을 쓴다. 반환값: { url, close }. */
-export async function serveStorybook({ build }) {
-  if (build) {
+/** 빌드에 들어가는 파일. 바뀌면 다시 빌드한다. */
+const INPUTS = ['frontend', '.storybook', 'desktop/window_kinds.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json'];
+const STAMP = '.inputs-stamp';
+
+/**
+ * 입력 파일의 경로·크기·수정 시각으로 만든 지문. git이 추적하거나 무시하지 않는 파일만 본다(빌드 결과·node_modules 제외).
+ * 내용 해시 대신 stat만 읽어 수백 개 파일도 수십 ms 안에 끝난다.
+ */
+function inputsStamp() {
+  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', ...INPUTS], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean).sort();
+  const hash = createHash('sha256');
+  for (const file of files) {
+    const path = join(root, file);
+    if (!existsSync(path)) continue;
+    const { size, mtimeMs } = statSync(path);
+    hash.update(`${file}\0${size}\0${mtimeMs}\n`);
+  }
+  return hash.digest('hex');
+}
+
+/**
+ * build: true(항상 빌드)·false(있는 빌드 사용)·'auto'(입력이 바뀌었을 때만 빌드, 기본).
+ * 반환값: { url, close }.
+ */
+export async function serveStorybook({ build = 'auto' } = {}) {
+  const stamp = build === false ? null : inputsStamp();
+  const stampFile = join(out, STAMP);
+  const fresh = build === 'auto' && existsSync(join(out, 'iframe.html')) && existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp;
+  if (build !== false && !fresh) {
     const code = await run(bin('storybook'), ['build', '--quiet', '-o', out]);
     if (code) process.exit(code);
-  }
+    writeFileSync(stampFile, stamp);
+  } else if (fresh) console.log('Storybook 입력이 그대로라 이전 빌드를 다시 씁니다.');
   if (!existsSync(join(out, 'iframe.html'))) { console.error('storybook-static가 없습니다. --no-build 없이 실행하세요.'); process.exit(1); }
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);

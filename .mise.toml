@@ -72,13 +72,13 @@ run = "npx playwright install chromium --only-shell"
 
 [tasks."test:web"]
 depends = ["setup:browsers"]
-description = "화면 순수 로직 단위 테스트 (Vitest)"
-run = "npm run test:unit"
+description = "화면 순수 로직 단위 테스트 (Vitest, 2분 경고·5분 중단)"
+run = "node scripts/budget.mjs test:web -- npm run test:unit"
 
 [tasks."test:stories"]
 depends = ["setup:browsers"]
-description = "Storybook 상호작용·접근성 (현재 코드로 정적 빌드 후 검사, 실행 중인 Storybook 불필요)"
-run = "npm run test:stories"
+description = "Storybook 상호작용·접근성 (입력이 바뀌었을 때만 정적 빌드 후 검사, 2분 경고·5분 중단, 실행 중인 Storybook 불필요)"
+run = "node scripts/budget.mjs test:stories -- npm run test:stories"
 
 [tasks."test:perf"]
 depends = ["setup:browsers"]
