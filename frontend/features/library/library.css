@@ -18,6 +18,10 @@
 .note-more { color: var(--memoivy-muted); opacity: .85; }
 .card-menu-wrap { position: relative; flex: 0 0 38px; padding: 6px 6px 0 0; }
 .card-menu-wrap .note-more { width: 32px; height: 32px; }
+/* 메뉴는 스크롤 영역 밖(fixed)에서 버튼에 붙어, 열어도 목록 높이·스크롤이 변하지 않는다. 아래 자리가 모자라면 위로 연다(UI-001). */
+.card-menu-wrap { anchor-scope: --note-more; }
+.card-menu-wrap .note-more { anchor-name: --note-more; }
+.card-menu-wrap > .card-menu { --menu-edge: calc(var(--memoivy-frame-inset) + 6px); position: fixed; position-anchor: --note-more; top: calc(anchor(bottom) + 5px); bottom: var(--menu-edge); right: anchor(right); align-self: start; height: max-content; position-try-fallbacks: flip-block; }
 .note-card:has(.card-menu[role="menu"]), .project-section:has(.card-menu[role="menu"]), .project-stack:has(.card-menu[role="menu"]) { position: relative; z-index: 30; overflow: visible; }
 .project-content-inner:has(.card-menu[role="menu"]) { overflow: visible; }
 .library-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--memoivy-bg); }

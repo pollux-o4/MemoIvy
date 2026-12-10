@@ -1122,6 +1122,57 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     }
   });
 
+  // 검증: UI-001. 창 아래쪽 메모의 메뉴는 목록을 움직이지 않고 창 안에 다 보여야 한다.
+  test('목록 메모 메뉴는 창 아래에서 위로 열려 잘리지 않고 스크롤을 바꾸지 않는다', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-note-menu-'));
+    const id = (i: number) => `d0000000-0000-4000-8000-00000000000${i}`;
+    const notes = Array.from({ length: 8 }, (_, i) => ({ id: id(i), text: `메모 ${i}\n본문`, color: 'yellow', modified: 100 - i }));
+    writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([
+      ...notes,
+      { id: id(8), text: '묶음', color: 'blue', modified: 200, canvas: { project: true } },
+      { id: id(9), text: '안쪽 메모', color: 'blue', modified: 200, canvas: { parent: id(8) } },
+    ]));
+    const { app, library } = await launch(dir);
+    try {
+      await expect.poll(() => library.locator('.note-card').count()).toBe(8);
+      const list = library.locator('.library-main');
+      const scroll = () => list.evaluate((item) => [item.scrollTop, item.scrollHeight]);
+      const openMenu = async (name: string) => {
+        const before = await scroll();
+        const more = library.locator('.note-card, .project-heading').filter({ hasText: name }).locator('.note-more');
+        await more.click();
+        const menu = library.getByRole('menu');
+        // 등장 모션이 끝난 자리를 잰다.
+        await menu.evaluate((item) => Promise.all(item.getAnimations().map((motion) => motion.finished)));
+        expect(await scroll()).toEqual(before);
+        const [box, trigger, frame] = await Promise.all([menu, more, library.locator('.app-root')].map((item) => item.boundingBox()));
+        if (!box || !trigger || !frame) throw new Error('메뉴가 보이지 않음');
+        expect(box.y).toBeGreaterThanOrEqual(frame.y);
+        expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height);
+        // 화면에 실제로 그려진 항목을 누를 수 있어야 한다.
+        expect(await menu.getByRole('menuitem').evaluateAll((items) => items.every((item) => {
+          const { x, y, width, height } = item.getBoundingClientRect();
+          return item.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        }))).toBe(true);
+        await library.keyboard.press('Escape');
+        return box.y > trigger.y ? 'below' : 'above';
+      };
+      expect(await openMenu('묶음')).toBe('below');
+      await list.evaluate((item) => { item.scrollTop = item.scrollHeight; });
+      expect(await openMenu('메모 7')).toBe('above');
+      // 프로젝트 안쪽 카드는 펼침 변형(transform)이 걸리는 자리라 따로 확인한다.
+      await library.getByRole('button', { name: '묶음 펼치기' }).click();
+      const inner = library.locator('.project-item').filter({ hasText: '안쪽 메모' });
+      await inner.evaluate((item) => Promise.all(item.closest('.project-contents')?.getAnimations({ subtree: true }).map((motion) => motion.finished) ?? []));
+      // 안쪽 카드를 창 맨 아래에 두어 위로 여는 경로를 지나게 한다.
+      await inner.evaluate((item) => item.scrollIntoView({ block: 'end' }));
+      await openMenu('안쪽 메모');
+    } finally {
+      await quit(app);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('캔버스 연결선: 표본 데이터의 화살촉이 카드·프로젝트 종이 더미에 가리지 않는다', async () => {
     // 개발 표본(펼친 미리보기·프로젝트·순환·여럿→한)으로 연결선 끝을 화면에서 직접 검사한다.
     const { sampleNotes } = createRequire(import.meta.url)('../tools/dev-data/sample_notes.cjs') as { sampleNotes: (names?: string[]) => unknown[] };
