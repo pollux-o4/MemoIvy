@@ -1,7 +1,8 @@
 // 테스트 공용: 현재 코드로 Storybook 정적 빌드 → 빈 포트(127.0.0.1)에 띄운다.
-// 개발 서버(감시자)는 파일 수 한계로 옛 코드를 보여 줄 수 있어 검사는 항상 새 빌드로 한다.
-import { spawn } from 'node:child_process';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+// 개발 서버(감시자)는 파일 수 한계로 옛 코드를 보여 줄 수 있어 검사는 항상 현재 소스의 빌드로 한다.
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync, lstatSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 
@@ -17,12 +18,34 @@ export const run = (command, commandArgs) => new Promise((done) => {
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
+/** 화면 빌드에 쓰이지 않아 바뀌어도 다시 빌드할 필요가 없는 곳. 새 폴더는 안전하게 빌드 입력으로 본다. */
+const UNRELATED = ['docs', 'e2e', 'engine', 'scripts', '.github', '.ltm', 'artifacts', 'snap', 'distribution', 'integration'];
+const stampFile = join(out, '.source-hash');
+
+/** 빌드 입력(추적·미추적 파일 내용과 Node 버전)의 지문. */
+function sourceHash() {
+  const files = execFileSync('git', ['ls-files', '-coz', '--exclude-standard', '--', '.', ...UNRELATED.map((path) => `:!${path}`)], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean).sort();
+  const hash = createHash('sha256').update(process.version);
+  for (const file of new Set(files)) {
+    const path = join(root, file);
+    if (existsSync(path) && lstatSync(path).isFile()) hash.update(`\0${file}\0`).update(readFileSync(path));
+  }
+  return hash.digest('hex');
+}
+
+/** 소스가 지난 빌드와 같으면 그 결과를 다시 쓴다. 빌드가 중간에 끊기면 지문이 없어 다음에 다시 빌드한다. */
+async function buildStorybook() {
+  const hash = sourceHash();
+  if (existsSync(stampFile) && readFileSync(stampFile, 'utf8') === hash) { console.log('Storybook 빌드 재사용: 소스가 그대로다.'); return; }
+  rmSync(stampFile, { force: true });
+  const code = await run(bin('storybook'), ['build', '--quiet', '-o', out]);
+  if (code) process.exit(code);
+  writeFileSync(stampFile, hash);
+}
+
 /** build=false면 기존 storybook-static을 쓴다. 반환값: { url, close }. */
 export async function serveStorybook({ build }) {
-  if (build) {
-    const code = await run(bin('storybook'), ['build', '--quiet', '-o', out]);
-    if (code) process.exit(code);
-  }
+  if (build) await buildStorybook();
   if (!existsSync(join(out, 'iframe.html'))) { console.error('storybook-static가 없습니다. --no-build 없이 실행하세요.'); process.exit(1); }
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);
