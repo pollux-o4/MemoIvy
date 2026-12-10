@@ -17,7 +17,7 @@ const requestedScenario = process.argv.find((arg) => arg.startsWith('--scenario=
 const selectedScenes = scenes.filter(([, setup]) => !requestedScenario || requestedScenario === setup);
 if (!selectedScenes.length) throw new Error(`Unknown scenario: ${requestedScenario}`);
 
-const storybook = await serveStorybook({ build: !process.argv.includes('--no-build') });
+const storybook = await serveStorybook({ build: process.argv.includes('--no-build') ? false : 'auto' });
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.goto(`${storybook.url}/iframe.html?id=${STORY}&viewMode=story`);

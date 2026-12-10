@@ -1,8 +1,8 @@
 // 테스트 공용: 현재 코드로 Storybook 정적 빌드 → 빈 포트(127.0.0.1)에 띄운다.
-// 개발 서버(감시자)는 파일 수 한계로 옛 코드를 보여 줄 수 있어 검사는 항상 현재 소스의 빌드로 한다.
+// 개발 서버(감시자)는 파일 수 한계로 옛 코드를 보여 줄 수 있어 검사는 항상 새 빌드로 한다.
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, lstatSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 
@@ -18,34 +18,39 @@ export const run = (command, commandArgs) => new Promise((done) => {
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
-/** 화면 빌드에 쓰이지 않아 바뀌어도 다시 빌드할 필요가 없는 곳. 새 폴더는 안전하게 빌드 입력으로 본다. */
-const UNRELATED = ['docs', 'e2e', 'engine', 'scripts', '.github', '.ltm', 'artifacts', 'snap', 'distribution', 'integration'];
-const stampFile = join(out, '.source-hash');
+/** 빌드에 들어가는 파일. 바뀌면 다시 빌드한다. */
+const INPUTS = ['frontend', '.storybook', 'desktop/window_kinds.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json'];
+const STAMP = '.inputs-stamp';
 
-/** 빌드 입력(추적·미추적 파일 내용과 Node 버전)의 지문. */
-function sourceHash() {
-  const files = execFileSync('git', ['ls-files', '-coz', '--exclude-standard', '--', '.', ...UNRELATED.map((path) => `:!${path}`)], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean).sort();
-  const hash = createHash('sha256').update(process.version);
-  for (const file of new Set(files)) {
+/**
+ * 입력 파일의 경로·크기·수정 시각으로 만든 지문. git이 추적하거나 무시하지 않는 파일만 본다(빌드 결과·node_modules 제외).
+ * 내용 해시 대신 stat만 읽어 수백 개 파일도 수십 ms 안에 끝난다.
+ */
+function inputsStamp() {
+  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', ...INPUTS], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean).sort();
+  const hash = createHash('sha256');
+  for (const file of files) {
     const path = join(root, file);
-    if (existsSync(path) && lstatSync(path).isFile()) hash.update(`\0${file}\0`).update(readFileSync(path));
+    if (!existsSync(path)) continue;
+    const { size, mtimeMs } = statSync(path);
+    hash.update(`${file}\0${size}\0${mtimeMs}\n`);
   }
   return hash.digest('hex');
 }
 
-/** 소스가 지난 빌드와 같으면 그 결과를 다시 쓴다. 빌드가 중간에 끊기면 지문이 없어 다음에 다시 빌드한다. */
-async function buildStorybook() {
-  const hash = sourceHash();
-  if (existsSync(stampFile) && readFileSync(stampFile, 'utf8') === hash) { console.log('Storybook 빌드 재사용: 소스가 그대로다.'); return; }
-  rmSync(stampFile, { force: true });
-  const code = await run(bin('storybook'), ['build', '--quiet', '-o', out]);
-  if (code) process.exit(code);
-  writeFileSync(stampFile, hash);
-}
-
-/** build=false면 기존 storybook-static을 쓴다. 반환값: { url, close }. */
-export async function serveStorybook({ build }) {
-  if (build) await buildStorybook();
+/**
+ * build: true(항상 빌드)·false(있는 빌드 사용)·'auto'(입력이 바뀌었을 때만 빌드, 기본).
+ * 반환값: { url, close }.
+ */
+export async function serveStorybook({ build = 'auto' } = {}) {
+  const stamp = build === false ? null : inputsStamp();
+  const stampFile = join(out, STAMP);
+  const fresh = build === 'auto' && existsSync(join(out, 'iframe.html')) && existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp;
+  if (build !== false && !fresh) {
+    const code = await run(bin('storybook'), ['build', '--quiet', '-o', out]);
+    if (code) process.exit(code);
+    writeFileSync(stampFile, stamp);
+  } else if (fresh) console.log('Storybook 입력이 그대로라 이전 빌드를 다시 씁니다.');
   if (!existsSync(join(out, 'iframe.html'))) { console.error('storybook-static가 없습니다. --no-build 없이 실행하세요.'); process.exit(1); }
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);

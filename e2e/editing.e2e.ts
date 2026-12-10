@@ -49,6 +49,10 @@ describe('메모 편집·목록', () => {
       for (let i = 0; i < 2; i++) await editor.keyboard.press('Shift+ArrowLeft');
       await editor.keyboard.press('Control+U');
       await expect.poll(() => editor.locator('.md-underline').count()).toBe(0);
+      // 서식을 푼 뒤에도 글자 선택은 남아 선택 서식 도구 모음이 윗줄을 덮는다. Esc로 닫아 링크를 가리킬 수 있게 한다.
+      await editor.locator('.md-selection-toolbar').waitFor();
+      await editor.keyboard.press('Escape');
+      await editor.locator('.md-selection-toolbar').waitFor({ state: 'detached' });
       await app.evaluate(({ shell }) => {
         shell.openExternal = async (url) => { process.env.MEMOIVY_TEST_OPENED_URL = url; };
       });
