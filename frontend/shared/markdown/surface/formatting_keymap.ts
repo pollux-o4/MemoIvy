@@ -2,7 +2,7 @@ import type { EditorView } from '@codemirror/view';
 import { continueListItem, handleListKey } from './list_markers';
 import { commitCodeFence } from './fence_input';
 import { toggleInlineMark as wrap } from './inline_toggle';
-import { editorKey, FORMAT_COMMANDS, type FormatId } from '../format_commands';
+import { editorKey, FORMAT_IDS, FORMATS, type FormatId } from '../format_commands';
 
 const linePrefix = (prefix: string) => (view: EditorView) => {
   if (view.composing) return false;
@@ -30,7 +30,7 @@ export function formattingKeymap() {
     view.dispatch({ changes: { from: line.from, to: line.to, insert: replacement(match) } }); view.focus(); return true;
   };
   return [
-    ...FORMAT_COMMANDS.map(({ id, key }) => ({ key: editorKey(key), run: FORMAT_RUNNERS[id] })),
+    ...FORMAT_IDS.map((id) => ({ key: editorKey(FORMATS[id].key), run: FORMAT_RUNNERS[id] })),
     { key: 'Enter', run: commitCodeFence },
     { key: 'Shift-Enter', run: (view: EditorView) => commitCodeFence(view) || continueListItem(view) },
     ...['Enter', 'Backspace', 'Delete', 'Tab', 'Shift-Tab', 'Home', 'ArrowLeft'].map((key) => ({ key, run: (view: EditorView) => handleListKey(view, key) })),

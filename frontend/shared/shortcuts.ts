@@ -1,4 +1,4 @@
-import { FORMAT_COMMANDS } from './markdown/format_commands';
+import { FORMAT_IDS, FORMATS } from './markdown/format_commands';
 
 /** 편집 단축키 안내 데이터의 단일 출처: [뜻, Markdown 문법, 키들]. */
 export type ShortcutRow = readonly [meaning: string, syntax: string, keys: readonly string[]];
@@ -6,7 +6,7 @@ export type ShortcutSection = readonly [title: string, rows: readonly ShortcutRo
 
 export const NOTE_SHORTCUTS: readonly ShortcutSection[] = [
   ['앱', [['새 메모', '', ['Ctrl+N']], ['메모 목록 검색', '', ['Ctrl+F']], ['현재 창 닫기', '', ['Ctrl+W']], ['이 안내', '', ['F1']]]],
-  ['메모 서식', FORMAT_COMMANDS.map(({ label, syntax, key }): ShortcutRow => [label, syntax, [key]])],
+  ['메모 서식', FORMAT_IDS.map((id): ShortcutRow => { const { label, syntax, key } = FORMATS[id]; return [label, syntax, [key]]; })],
   ['메모 편집', [['체크 변경 · 링크 열기', '', ['Ctrl+Enter']], ['원문 보기', '', ['Ctrl+Shift+M']], ['실행 취소', '', ['Ctrl+Z']], ['다시 실행', '', ['Ctrl+Shift+Z']]]],
 ];
 
