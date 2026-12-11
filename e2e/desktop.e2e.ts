@@ -8,14 +8,14 @@ import { launch, quit, windowWith } from './support/app';
 import { attachmentFile, attachmentHash } from './support/attachment';
 
 describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
-  test('메모 작성 → 다른 창 동기화 → 재시작 후 복원', async () => {
+  test('SAVE-001 · 메모 작성 → 다른 창 동기화 → 재시작 후 복원', async () => {
     const { app, library } = await launch();
     await library.getByRole('button', { name: 'New' }).click();
     await library.getByRole('menuitem', { name: /메모/ }).click();
     const editor = await windowWith(app, '.editor-screen');
     await editor.locator('.cm-content').click();
     await editor.keyboard.type('정합 확인 메모');
-    await expect.poll(() => editor.locator('.save-label').textContent(), { timeout: 10_000 }).toBe('저장됨');
+    await expect.poll(() => editor.locator('.save-label').textContent()).toBe('저장됨');
     await expect.poll(() => library.locator('.note-card').filter({ hasText: '정합 확인 메모' }).count()).toBe(1);
     await editor.keyboard.press('F1');
     const noteHelp = editor.getByRole('dialog', { name: '단축키와 서식' });
@@ -34,8 +34,8 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     await quit(reopened.app);
   });
 
-  // 검증: NOTE-001. 창이 늘어도 렌더러 프로세스는 하나를 함께 쓴다(메모리 상한).
-  test('여러 메모 창이 렌더러 프로세스 하나를 함께 쓴다', async () => {
+  // 창이 늘어도 렌더러 프로세스는 하나를 함께 쓴다(메모리 상한).
+  test('NOTE-001 · 여러 메모 창이 렌더러 프로세스 하나를 함께 쓴다', async () => {
     const { app, library } = await launch();
     try {
       for (let i = 0; i < 3; i += 1) {
@@ -50,7 +50,7 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     }
   });
 
-  test('메모 창에서 항상 위에 고정을 켜고 끌 수 있다', async () => {
+  test('NOTE-001 · 메모 창에서 항상 위에 고정을 켜고 끌 수 있다', async () => {
     const { app, library } = await launch();
     try {
       await library.getByRole('button', { name: 'New' }).click();
@@ -77,9 +77,9 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     }
   });
 
-  // 검증: NOTE-001. Wayland 경로(MEMOIVY_PIN_HOST=1로 X11에서 재현): 고정한 창만 호스트 프로세스로 옮기고, 저장 전 초안을 잃지 않으며, 종료 뒤 호스트가 남지 않는다.
+  // Wayland 경로(MEMOIVY_PIN_HOST=1로 X11에서 재현): 고정한 창만 호스트 프로세스로 옮기고, 저장 전 초안을 잃지 않으며, 종료 뒤 호스트가 남지 않는다.
   // 고정 창 호스트는 Linux XWayland 경로라 Linux에서만 검증한다(자식 프로세스 확인도 pgrep).
-  test.skipIf(process.platform !== 'linux')('고정 창은 호스트 프로세스로 옮겨지고 초안·종료 정리를 지킨다', async () => {
+  test.skipIf(process.platform !== 'linux')('NOTE-001 · 고정 창은 호스트 프로세스로 옮겨지고 초안·종료 정리를 지킨다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-pin-host-'));
     const hostPids = (pid: number) => new Promise<number[]>((resolve) => {
       const ps = spawn('pgrep', ['-P', String(pid), '-f', 'memoivy-role=pin-host']);
@@ -100,7 +100,7 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
       const started = Date.now();
       await editor.getByRole('button', { name: '더보기' }).click();
       await editor.getByRole('menuitemcheckbox', { name: '항상 위에 고정' }).click();
-      await expect.poll(() => editor.isClosed(), { timeout: 10_000 }).toBe(true);
+      await expect.poll(() => editor.isClosed()).toBe(true);
       // 성능 예산: 호스트 기동을 포함한 첫 고정 이동(가상 화면 기준 여유 있게).
       expect(Date.now() - started).toBeLessThan(5_000);
       const pins = await hostPids(mainPid);
@@ -119,8 +119,8 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     }
   });
 
-  // 검증: DATA-001, DATA-003. 파일 선택만 대신하고 나머지는 실제 IPC와 엔진으로 실행한다.
-  test.each(['자동', '수동'])('이전 메모 %s 가져오기는 원본과 첨부를 보존한다', async (mode) => {
+  // 파일 선택만 대신하고 나머지는 실제 IPC와 엔진으로 실행한다.
+  test.each(['자동', '수동'])('DATA-001 · 이전 메모 %s 가져오기는 원본과 첨부를 보존한다', async (mode) => {
     const temp = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-import-'));
     const dir = path.join(temp, 'data');
     const source = mode === '자동' ? dir : path.join(temp, 'legacy');
@@ -148,7 +148,7 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
         const settings = await windowWith(app, '.settings-screen');
         await settings.getByRole('button', { name: '가져오기', exact: true }).click();
         const status = settings.getByRole('status');
-        await expect.poll(() => status.textContent(), { timeout: 30_000 }).not.toMatch(/^$|가져오는 중/);
+        await expect.poll(() => status.textContent()).not.toMatch(/^$|가져오는 중/);
         if (await status.textContent() !== '이전 메모를 가져왔습니다.') {
           // 화면 문구만으로는 원인을 알 수 없어 같은 경로를 다시 불러 엔진 오류를 실패 메시지에 남긴다.
           const cause = await settings.evaluate(() => window.memoivy?.importLegacy().then(() => 'ok', (error: { __memoivyError?: { code?: string; message?: string } }) => `${error.__memoivyError?.code}: ${error.__memoivyError?.message}`));
@@ -174,7 +174,7 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     }
   });
 
-  test('설정의 테마·모션 선택이 열린 창 전체에 반영되고 유지된다', async () => {
+  test('UI-001 · 설정의 테마·모션 선택이 열린 창 전체에 반영되고 유지된다', async () => {
     const { app, library } = await launch();
     await library.getByRole('button', { name: '캔버스 열기' }).first().click();
     const canvas = await windowWith(app, '.canvas-screen');
@@ -197,7 +197,7 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     await quit(reopened.app);
   });
 
-  test('마지막 메모·캔버스 창을 닫을 때만 메모 목록으로 돌아간다', async () => {
+  test('NOTE-001 · 마지막 메모·캔버스 창을 닫을 때만 메모 목록으로 돌아간다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-close-canvas-'));
     const { app, library } = await launch(dir);
     try {
@@ -235,7 +235,7 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     }
   });
 
-  test('메모 창의 이동 메뉴는 펼쳐져 캔버스나 메모 목록으로 보낸다', async () => {
+  test('NOTE-001 · 메모 창의 이동 메뉴는 펼쳐져 캔버스나 메모 목록으로 보낸다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-note-nav-'));
     const { app, library } = await launch(dir);
     try {

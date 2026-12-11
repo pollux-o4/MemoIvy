@@ -21,6 +21,8 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
   const [camera, setCameraState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [linkSamples, setLinkSamples] = useState<Record<string, LinkSample>>({});
   const [animated, setAnimated] = useState(() => typeof window === 'undefined' || !prefersReducedMotion());
+  /** 카메라가 스스로 움직이는 중인지. 멈춤의 기준은 여기 하나다. */
+  const [moving, setMoving] = useState(false);
   const cameraRef = useRef(camera);
   const motionRef = useRef<CameraMotion | null>(null);
   const coastRef = useRef<Coast | null>(null);
@@ -80,7 +82,9 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
       linksActive = true;
     });
     if (hadLinks) setLinkSamples(samples);
-    if ((currentMotion && !currentMotion.settled) || coastRef.current || autopanRef.current || linksActive) schedule();
+    const cameraActive = Boolean((currentMotion && !currentMotion.settled) || coastRef.current || autopanRef.current);
+    setMoving(cameraActive);
+    if (cameraActive || linksActive) schedule();
     else lastFrame.current = null;
   }, [animated, publish, schedule]);
   frameRef.current = frame;
@@ -99,6 +103,7 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
     if (pendingZoom.current) publish(current);
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
+    setMoving(false);
   }, [animated, publish]);
 
   useLayoutEffect(() => {
@@ -142,7 +147,7 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
     motionRef.current.current = cameraRef.current;
     motionRef.current.to(target, animated, feel);
     if (!animated) publish(motionRef.current.current);
-    else schedule();
+    else { setMoving(true); schedule(); }
   }, [animated, publish, schedule]);
   /** 보드 크기. 아직 배치 전이면 null. */
   const measured = useCallback((): Viewport | null => motionRef.current && viewport.current, []);
@@ -169,7 +174,7 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
   }, [animateTo, motionTarget]);
   const startCoast = useCallback((velocity: [number, number]) => {
     coastRef.current = animated ? Coast.start(velocity) : null;
-    if (coastRef.current) schedule();
+    if (coastRef.current) { setMoving(true); schedule(); }
   }, [animated, schedule]);
   const setAutopan = useCallback((screen: [number, number] | null) => {
     autopanRef.current = screen;
@@ -182,5 +187,5 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
   }, [animated, schedule]);
   const sampleForLink = useCallback((key: string) => linkSamples[key] ?? restingLink, [linkSamples]);
 
-  return { camera, cameraRef, setCamera, animateTo, measured, motionTarget, zoomByStep, zoomAtScreen, panBy, startCoast, setAutopan, triggerLink, sampleForLink, animated };
+  return { camera, moving, cameraRef, setCamera, animateTo, measured, motionTarget, zoomByStep, zoomAtScreen, panBy, startCoast, setAutopan, triggerLink, sampleForLink, animated };
 }

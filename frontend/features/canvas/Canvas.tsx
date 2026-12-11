@@ -169,7 +169,7 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
     <div ref={host} className={`canvas-board${mode === 'pan' ? ' panning' : ''}${pointer.connectPicking ? ' picking' : ''}`} role="application" aria-label="캔버스"
       {...pointer.board}
 >
-      <CanvasWorld camera={camera} notes={notes} allNotes={store.notes} scope={activeScope} positions={positions} selected={selected} focus={focus}
+      <CanvasWorld camera={camera} moving={motion.moving} notes={notes} allNotes={store.notes} scope={activeScope} positions={positions} selected={selected} focus={focus}
         quiet={fan.quiet} dropTarget={pointer.dropTarget} connect={connectView} guides={pointer.guides} linkStyle={linkStyle} sampleForLink={motion.sampleForLink} actions={cardActions}/>
       {cardMenu.menu && <CardMenu at={cardMenu.menu.at} notes={selectedNotes} actions={actions} onClose={cardMenu.close}/>}
       {pointer.connectPicking && <p className="canvas-pick-hint" role="status">이을 메모를 누르세요 · 빈 곳은 새 가지 · Esc 취소</p>}

@@ -7,7 +7,7 @@ import { attachmentFile, attachmentHash } from './support/attachment';
 
 describe('메모 편집·목록', () => {
   // 회귀: 저장이 끝나 dirty가 풀릴 때마다 '화면 떠남 저장'이 큐 밖에서 한 번 더 써, 부하 시 가짜 충돌을 냈다.
-  test('입력 후 멈추면 엔진 쓰기는 한 번이다(큐 밖 중복 저장 없음)', async () => {
+  test('SAVE-001 · 입력 후 멈추면 엔진 쓰기는 한 번이다(큐 밖 중복 저장 없음)', async () => {
     const { app, library } = await launch();
     await library.getByRole('button', { name: 'New' }).click();
     await library.getByRole('menuitem', { name: /메모/ }).click();
@@ -15,7 +15,7 @@ describe('메모 편집·목록', () => {
     const revision = async () => (await editor.evaluate(() => window.memoivy.request('snapshot'))).snapshot.revision as number;
     const typeAndSettle = async (text: string) => {
       await editor.keyboard.type(text);
-      await expect.poll(() => editor.locator('.save-label').textContent(), { timeout: 10_000 }).toBe('저장됨');
+      await expect.poll(() => editor.locator('.save-label').textContent()).toBe('저장됨');
       await new Promise((r) => setTimeout(r, 800));
     };
     await editor.locator('.cm-content').click();
@@ -26,7 +26,7 @@ describe('메모 편집·목록', () => {
     await quit(app);
   });
 
-  test('링크 미리보기 카드 유지와 인라인 주소 수정', async () => {
+  test('FMT-003 · 링크 미리보기 카드 유지와 인라인 주소 수정', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-link-preview-'));
     const id = 'd0000000-0000-4000-8000-000000000002';
     const text = '링크 확인\n[링크](https://example.com)\n[네이버](naver.com)\n[질병청] 말머리\n<u>밑줄</u> 끝';
@@ -100,7 +100,7 @@ describe('메모 편집·목록', () => {
     }
   });
 
-  test('코드 펜스는 Enter로 확정할 때만 블록이 되고 아래 블록을 건드리지 않는다', async () => {
+  test('FMT-001 · 코드 펜스는 Enter로 확정할 때만 블록이 되고 아래 블록을 건드리지 않는다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-fence-'));
     const id = 'd0000000-0000-4000-8000-000000000001';
     writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([{ id, text: '펜스 확인\n위 글\n```\n아래 코드\n```\n아래 글', color: 'blue', modified: 100 }]));
@@ -129,7 +129,7 @@ describe('메모 편집·목록', () => {
     }
   });
 
-  test('이미지 옆 한글 조합과 후속 입력이 첨부를 보존한다', async () => {
+  test('FMT-004 · 이미지 옆 한글 조합과 후속 입력이 첨부를 보존한다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-editor-ime-'));
     const id = 'd0000000-0000-4000-8000-000000000001';
     const image = `![첨부](asset:${attachmentHash})`;
@@ -187,7 +187,7 @@ describe('메모 편집·목록', () => {
     }
   });
 
-  test('목록 본문은 목록 표식을 유지하고 프로젝트를 펼치면 소개의 할 일을 보여준다', async () => {
+  test('NOTE-004 · 목록 본문은 목록 표식을 유지하고 프로젝트를 펼치면 소개의 할 일을 보여준다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-markdown-preview-'));
     const project = 'd0000000-0000-4000-8000-000000000001';
     const note = 'd0000000-0000-4000-8000-000000000002';
@@ -271,8 +271,8 @@ describe('메모 편집·목록', () => {
     }
   });
 
-  // 검증: UI-001. 창 아래쪽 메모의 메뉴는 목록을 움직이지 않고 창 안에 다 보여야 한다.
-  test('목록 메모 메뉴는 창 아래에서 위로 열려 잘리지 않고 스크롤을 바꾸지 않는다', async () => {
+  // 창 아래쪽 메모의 메뉴는 목록을 움직이지 않고 창 안에 다 보여야 한다.
+  test('UI-001 · 목록 메모 메뉴는 창 아래에서 위로 열려 잘리지 않고 스크롤을 바꾸지 않는다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-note-menu-'));
     const id = (i: number) => `d0000000-0000-4000-8000-00000000000${i}`;
     const notes = Array.from({ length: 8 }, (_, i) => ({ id: id(i), text: `메모 ${i}\n본문`, color: 'yellow', modified: 100 - i }));

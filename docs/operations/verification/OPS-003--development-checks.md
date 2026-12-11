@@ -27,6 +27,9 @@
 ### 테스트 작성
 
 - 시간 예산: `vitest.config.ts`에서 일괄 관리. 기준은 CI 실측 최댓값의 약 2배. 초과 시 멈춤·대기 누락·성능 저하로 보고 수정.
+- 명세 연결: e2e 제목은 검증하는 명세 ID로 시작. 명세별 실행은 `mise run test:e2e -- -t <ID>`. `scripts/e2e-contract-ids.test.ts`에서 검사.
+- 대기: 앱이 알리는 상태나 화면 결과 기준. 고정 시간 대기는 변화가 없음을 확인할 때만 사용. 카메라는 `settle`로 대기.
+- 격리: 테스트마다 새 데이터 폴더 사용. 실패한 앱은 `e2e/support/app.ts`에서 종료.
 - OS 전용 명령(`pgrep`·`powershell` 등)을 쓰는 e2e: `skipIf`/`runIf`로 해당 OS에 한정. `scripts/e2e-platform-guard.test.ts`에서 검사.
 
 ### 병합 관문

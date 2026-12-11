@@ -13,7 +13,7 @@ const cardsInside = (canvas: Page) => canvas.locator('.canvas-board').evaluate((
 });
 
 describe('캔버스 카메라', () => {
-  test('원점에서 끌어 음수 좌표로 옮기면 새로고침 및 앱 재시작 후 유지된다', async () => {
+  test('DATA-001 · 원점에서 끌어 음수 좌표로 옮기면 새로고침 및 앱 재시작 후 유지된다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-drag-'));
     const id = 'd0000000-0000-4000-8000-000000000001';
     writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([
@@ -64,8 +64,8 @@ describe('캔버스 카메라', () => {
     }
   });
 
-  // 검증: PROJECT-001. 큰 보드에서 나갈 때 보던 배율과 위치를 복원한다.
-  test('프로젝트 복귀 시 이전 캔버스 위치와 확대율을 복원한다', async () => {
+  // 큰 보드에서 나갈 때 보던 배율과 위치를 복원한다.
+  test('PROJECT-001 · 프로젝트 복귀 시 이전 캔버스 위치와 확대율을 복원한다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-scope-camera-'));
     const project = 'd0000000-0000-4000-8000-000000000001';
     writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([
@@ -120,8 +120,8 @@ describe('캔버스 카메라', () => {
     }
   });
 
-  // 검증: PROJECT-001. 처음에는 전체가 보이고, 목록 왕복·재시작 뒤에는 단계별로 보던 화면이 이어진다(#31).
-  test('캔버스를 열면 전체를 맞추고 보던 화면을 이어 연다', async () => {
+  // 처음에는 전체가 보이고, 목록 왕복·재시작 뒤에는 단계별로 보던 화면이 이어진다(#31).
+  test('PROJECT-001 · 캔버스를 열면 전체를 맞추고 보던 화면을 이어 연다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-start-view-'));
     const project = 'd1000000-0000-4000-8000-000000000001';
     writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([
@@ -181,7 +181,7 @@ describe('캔버스 카메라', () => {
   });
 
   // 미리보기 창은 메모가 마운트 때 바로 있어 연결 신호 rAF가 StrictMode 재마운트 정리 중에 취소된다(Wayland 실기에서 발견).
-  test('캔버스 휠·확대 버튼: 마운트 직후 예약한 프레임이 취소돼도 화면이 움직인다', async () => {
+  test('CANVAS-002 · 캔버스 휠·확대 버튼: 마운트 직후 예약한 프레임이 취소돼도 화면이 움직인다', async () => {
     const browser = await chromium.launch();
     try {
       const canvas = await browser.newPage({ viewport: { width: 900, height: 600 } });
@@ -192,9 +192,9 @@ describe('캔버스 카메라', () => {
       const box = await canvas.locator('.canvas-board').boundingBox();
       await canvas.mouse.move((box?.x ?? 0) + 40, (box?.y ?? 0) + 40);
       await canvas.mouse.wheel(0, 120);
-      await expect.poll(world, { timeout: 3_000 }).not.toBe(before);
+      await expect.poll(world).not.toBe(before);
       await canvas.getByRole('button', { name: '확대', exact: true }).click();
-      await expect.poll(() => canvas.locator('.zoom-value').textContent(), { timeout: 3_000 }).not.toBe('100%');
+      await expect.poll(() => canvas.locator('.zoom-value').textContent()).not.toBe('100%');
       await settle(canvas);
       const anchor = async () => canvas.locator('.canvas-board').evaluate((board) => {
         const world = board.querySelector<HTMLElement>('.canvas-world');
@@ -216,7 +216,7 @@ describe('캔버스 카메라', () => {
     } finally { await browser.close(); }
   });
 
-  test('캔버스 좁은 창: 고른 카드가 인스펙터에 가리면 보이는 곳까지 옮긴다', async () => {
+  test('CANVAS-001 · 캔버스 좁은 창: 고른 카드가 인스펙터에 가리면 보이는 곳까지 옮긴다', async () => {
     const browser = await chromium.launch();
     try {
       const canvas = await browser.newPage({ viewport: { width: 700, height: 600 } });
@@ -241,11 +241,11 @@ describe('캔버스 카메라', () => {
         const card = await rightmost.boundingBox(); const panel = await canvas.locator('.canvas-inspector').boundingBox();
         return card && panel ? panel.x - (card.x + card.width) : Number.NEGATIVE_INFINITY;
       };
-      await expect.poll(gap, { timeout: 3_000 }).toBeGreaterThanOrEqual(0);
+      await expect.poll(gap).toBeGreaterThanOrEqual(0);
     } finally { await browser.close(); }
   });
 
-  test('좁고 낮은 캔버스에서도 펼침 버튼이 본문 위로 이동하고 카메라는 고정된다', async () => {
+  test('CANVAS-001 · 좁고 낮은 캔버스에서도 펼침 버튼이 본문 위로 이동하고 카메라는 고정된다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-preview-size-'));
     const id = 'd0000000-0000-4000-8000-000000000001';
     const text = ['긴 메모', ...Array.from({ length: 32 }, (_, index) => `- [ ] 항목 ${index + 1}`)].join('\n');
@@ -293,8 +293,8 @@ describe('캔버스 카메라', () => {
     }
   });
 
-  // 검증: PROJECT-001. 화면 적대 검토에서 찾은 빈 화면 두 가지(#31).
-  test('창 크기를 바꾸거나 카드 가장자리만 남겨도 다시 카드가 보인다', async () => {
+  // 화면 적대 검토에서 찾은 빈 화면 두 가지(#31).
+  test('PROJECT-001 · 창 크기를 바꾸거나 카드 가장자리만 남겨도 다시 카드가 보인다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-lost-view-'));
     writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([[0, 60], [430, 60], [800, 60], [40, 400]].map((position, index) => (
       { id: `d2000000-0000-4000-8000-00000000000${index}`, text: `메모 ${index}`, color: 'blue', modified: 100, canvas: { position } }))));
