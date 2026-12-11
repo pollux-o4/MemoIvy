@@ -317,6 +317,45 @@ describe('캔버스 카드·연결', () => {
     await quit(app);
   });
 
+  // 회귀: 저장 중에 누른 Tab·Enter·Alt+G를 버려, 가지가 생기지 않거나 Enter가 메모 창을 열었다.
+  test('CANVAS-005 · 저장 중에 누른 가지·묶기 키는 저장이 끝난 뒤 실행된다', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-while-saving-'));
+    const parent = 'd0000000-0000-4000-8000-000000000001';
+    const child = 'd0000000-0000-4000-8000-000000000002';
+    writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([
+      { id: parent, text: '부모', color: 'yellow', modified: 100, canvas: { position: [0, 0], next: [child] } },
+      { id: child, text: '자식', color: 'blue', modified: 100, canvas: { position: [400, 0], next: [] } },
+    ]));
+    const { app, library } = await launch(dir);
+    try {
+      await library.getByRole('button', { name: '캔버스 열기' }).first().click();
+      const canvas = await windowWith(app, '.canvas-screen');
+      const cards = canvas.locator('[data-note-id]');
+      /** 화살표로 저장을 시작하고, 엔진 응답이 끼어들 수 없는 같은 차례 안에서 다음 키를 누른다. */
+      const pressWhileSaving = async (key: string, altKey = false) => {
+        await settle(canvas);
+        await canvas.locator(`[data-note-id="${child}"]`).click();
+        await canvas.locator('.canvas-inspector').waitFor();
+        await canvas.locator('.canvas-screen').evaluate(async (screen, next) => {
+          const press = (init: KeyboardEventInit) => screen.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+          press({ key: 'ArrowDown' });
+          for (let i = 0; i < 20; i += 1) await Promise.resolve();
+          press(next);
+        }, { key, altKey });
+      };
+      await pressWhileSaving('Enter');
+      await expect.poll(() => cards.count()).toBe(3);
+      await pressWhileSaving('Tab');
+      await expect.poll(() => cards.count()).toBe(4);
+      expect(app.windows().length).toBe(1);
+      await pressWhileSaving('g', true);
+      await expect.poll(() => canvas.locator('.canvas-note.project').count()).toBe(1);
+    } finally {
+      await quit(app);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('CANVAS-005 · 캔버스 연결선: 표본 데이터의 화살촉이 카드·프로젝트 종이 더미에 가리지 않는다', async () => {
     // 개발 표본(펼친 미리보기·프로젝트·순환·여럿→한)으로 연결선 끝을 화면에서 직접 검사한다.
     const { sampleNotes } = createRequire(import.meta.url)('../tools/dev-data/sample_notes.cjs') as { sampleNotes: (names?: string[]) => unknown[] };

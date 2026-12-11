@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -46,11 +47,11 @@ afterEach(async ({ task }) => {
   if (failed) await captureWindows(task.id);
   await Promise.all([...running].map((app) => {
     const exited = exitOf(app);
-    app.process().kill('SIGKILL');
+    killTree(app);
     return exited;
   }));
   appLog.length = 0;
-  rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 /** 실패한 순간의 창을 남긴다(CI가 E2E_SHOT_DIR을 산출물로 올린다). */
 async function captureWindows(name: string) {
@@ -58,6 +59,12 @@ async function captureWindows(name: string) {
   if (!dir) return;
   const pages = [...running].flatMap((app) => app.windows());
   await Promise.all(pages.map((page, i) => page.screenshot({ path: path.join(dir, `${name}-${i}.png`), timeout: 3_000 }).catch(() => undefined)));
+}
+/** 엔진 자식까지 끝낸다. Windows는 자식이 남으면 데이터 폴더를 지울 수 없다. */
+function killTree(app: ElectronApplication) {
+  const child = app.process();
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else child.kill('SIGKILL');
 }
 function exitOf(app: ElectronApplication): Promise<void> {
   const child = app.process();
