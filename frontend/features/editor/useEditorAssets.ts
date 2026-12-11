@@ -4,18 +4,19 @@ import { useAssetUrls } from '../../shared/useAssetUrls';
 import type { EditorView } from '@codemirror/view';
 import { imageMarkup } from '../../shared/markdown/surface/image_tools/commands';
 import { parseListItem } from '../../shared/markdown/list_item';
+import { t } from '../../shared/i18n';
 
 export function useEditorAssets(store: MemoStore, change: (value: string) => void, currentDraft: () => string) {
   const assetUrls = useAssetUrls(store);
   const editorView = useRef<EditorView | null>(null);
 
   const addFile = async (file: File, setError: (error: string | null) => void, drop?: { x: number; y: number }) => {
-    if (file.size > 20 * 1024 * 1024) { setError('파일은 20 MiB 이하만 첨부할 수 있어요.'); return; }
+    if (file.size > 20 * 1024 * 1024) { setError(t('attach.tooLarge')); return; }
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+        reader.onerror = () => reject(new Error(t('attach.readFailed')));
         reader.readAsDataURL(file);
       });
       const result = await store.request('importAsset', { name: file.name, mime: file.type || 'application/octet-stream', data: dataUrl.split(',')[1] });

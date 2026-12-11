@@ -1,4 +1,5 @@
 import type { Alignment } from './align';
+import { t } from '../../../shared/i18n';
 
 type AlignIcon = 'alignLeft' | 'alignCenterX' | 'alignRight' | 'alignTop' | 'alignCenterY' | 'alignBottom' | 'distributeX' | 'distributeY' | 'tidy' | 'flow';
 /** Alt(+Shift)+글자 하나. 표시 문자열과 키 판정이 모두 여기서 나온다. */
@@ -10,13 +11,13 @@ const action = (kind: Alignment, label: string, key: string, icon: AlignIcon, mi
 
 /** 정렬 동작의 단일 출처: 정렬 막대 묶음·단축키 판정·툴팁. 표 원문은 CANVAS-003. 행은 같은 축끼리 모은다. */
 export const ALIGN_GROUPS: readonly AlignGroup[] = [
-  { id: 'align', label: '맞춤', icon: 'alignLeft', rows: [
-    [action('left', '왼쪽 맞춤', 'a', 'alignLeft'), action('center', '가로 가운데 맞춤', 'h', 'alignCenterX'), action('right', '오른쪽 맞춤', 'd', 'alignRight')],
-    [action('top', '위쪽 맞춤', 'w', 'alignTop'), action('middle', '세로 가운데 맞춤', 'v', 'alignCenterY'), action('bottom', '아래쪽 맞춤', 's', 'alignBottom')],
+  { id: 'align', label: t('align.group.align'), icon: 'alignLeft', rows: [
+    [action('left', t('align.left'), 'a', 'alignLeft'), action('center', t('align.centerX'), 'h', 'alignCenterX'), action('right', t('align.right'), 'd', 'alignRight')],
+    [action('top', t('align.top'), 'w', 'alignTop'), action('middle', t('align.centerY'), 'v', 'alignCenterY'), action('bottom', t('align.bottom'), 's', 'alignBottom')],
   ] },
-  { id: 'arrange', label: '배치', icon: 'tidy', rows: [
-    [action('distribute-x', '가로 간격 같게', 'h', 'distributeX', 3, true), action('distribute-y', '세로 간격 같게', 'v', 'distributeY', 3, true)],
-    [action('grid', '격자로 정리', 't', 'tidy'), action('flow', '연결 순서로 배치', 'f', 'flow'), action('mindmap', '마인드맵으로 배치', 'm', 'flow', 1)],
+  { id: 'arrange', label: t('align.group.arrange'), icon: 'tidy', rows: [
+    [action('distribute-x', t('align.distributeX'), 'h', 'distributeX', 3, true), action('distribute-y', t('align.distributeY'), 'v', 'distributeY', 3, true)],
+    [action('grid', t('align.grid'), 't', 'tidy'), action('flow', t('align.flow'), 'f', 'flow'), action('mindmap', t('align.mindmap'), 'm', 'flow', 1)],
   ] },
 ];
 

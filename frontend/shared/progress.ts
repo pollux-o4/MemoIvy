@@ -1,6 +1,7 @@
 import type { Note } from './engine_contract';
 import { type ChildIndex, createChildIndex } from './hierarchy';
 import { createBlockScanner } from './markdown/list_item';
+import { t } from './i18n';
 
 /** 완료 수 / 전체 수. 할 일·하위 항목 모두 같은 모양이다. */
 export type Progress = { done: number; total: number };
@@ -81,7 +82,7 @@ export function createProgress(notes: readonly Note[]): ProgressIndex {
 export function progressLabel(note: Note, progress: ProgressIndex): { short: string; title: string } {
   const level = progress.of(note);
   const short = `${level.done}/${level.total}`;
-  if (!note.canvas.project) return { short, title: `할 일 ${level.total}개 중 ${level.done}개 완료` };
+  if (!note.canvas.project) return { short, title: t('progress.tasks', { done: level.done, total: level.total }) };
   const all = progress.detail(note);
-  return { short, title: `하위 항목 ${level.total}개 중 ${level.done}개 완료 · 할 일 ${all.total}개 중 ${all.done}개` };
+  return { short, title: t('progress.project', { done: level.done, total: level.total, tasksDone: all.done, tasksTotal: all.total }) };
 }

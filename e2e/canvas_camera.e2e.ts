@@ -184,7 +184,7 @@ describe('캔버스 카메라', () => {
   test('CANVAS-002 · 캔버스 휠·확대 버튼: 마운트 직후 예약한 프레임이 취소돼도 화면이 움직인다', async () => {
     const browser = await chromium.launch();
     try {
-      const canvas = await browser.newPage({ viewport: { width: 900, height: 600 } });
+      const canvas = await browser.newPage({ locale: 'ko-KR', viewport: { width: 900, height: 600 } });
       await canvas.goto(`${rendererUrl}/?window=canvas`);
       await canvas.locator('.canvas-link').first().waitFor();
       const world = () => canvas.locator('.canvas-world').evaluate((item) => (item as HTMLElement).style.transform);
@@ -219,7 +219,7 @@ describe('캔버스 카메라', () => {
   test('CANVAS-001 · 캔버스 좁은 창: 고른 카드가 인스펙터에 가리면 보이는 곳까지 옮긴다', async () => {
     const browser = await chromium.launch();
     try {
-      const canvas = await browser.newPage({ viewport: { width: 700, height: 600 } });
+      const canvas = await browser.newPage({ locale: 'ko-KR', viewport: { width: 700, height: 600 } });
       await canvas.goto(`${rendererUrl}/?window=canvas`);
       await canvas.locator('.canvas-link').first().waitFor();
       await canvas.setViewportSize({ width: 360, height: 600 });
