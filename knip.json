@@ -4,6 +4,7 @@
     "desktop/preload.cjs",
     "tools/*.cjs",
     "e2e/**/*.e2e.ts",
+    "e2e/support/failure-reporter.ts",
     "frontend/**/*.stories.tsx",
     ".storybook/*.ts"
   ],
@@ -15,6 +16,7 @@
   ],
   "ignoreBinaries": [
     "ffmpeg",
+    "mise",
     "snapcraft",
     "Xvfb",
     "unsquashfs"

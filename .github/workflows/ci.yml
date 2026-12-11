@@ -54,13 +54,13 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: mise run test:e2e
         env:
-          E2E_SHOT_DIR: ${{ runner.temp }}/e2e-shots
+          E2E_EVIDENCE_DIR: ${{ runner.temp }}/e2e-evidence
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-shots-${{ matrix.os }}-${{ github.sha }}
-          path: ${{ runner.temp }}/e2e-shots
-          if-no-files-found: ignore
+          name: e2e-evidence-${{ matrix.os }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/e2e-evidence
+          if-no-files-found: warn
 
   release-version:
     name: 출시 버전 확인

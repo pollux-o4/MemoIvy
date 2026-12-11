@@ -5,6 +5,7 @@ import path from 'node:path';
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
 import { afterAll, afterEach, beforeEach, inject } from 'vitest';
 import { privateDisplay } from './display';
+import { Evidence } from './evidence';
 
 export const root = path.resolve(import.meta.dirname, '../..');
 /** 모든 파일이 함께 쓰는 화면 서버(setup.ts). */
@@ -19,7 +20,8 @@ afterAll(() => screen?.close());
 const headlessEnv = { ...inherited, XDG_SESSION_TYPE: 'x11', ...(screen && { DISPLAY: screen.display }) };
 /** 폴더를 따로 정하지 않은 테스트가 쓰는 데이터 폴더. 테스트마다 새로 만들어 앞 테스트의 메모·설정이 다음 테스트에 남지 않는다. */
 let dataDir = '';
-beforeEach(() => { dataDir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-')); });
+let evidence: Evidence;
+beforeEach(() => { dataDir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-')); evidence = new Evidence(); });
 /** 동작 하나의 제한 시간. 테스트 예산(30초)보다 짧아, 멈추면 예산 초과 대신 멈춘 동작을 알린다. */
 const ACTION_TIMEOUT_MS = 10_000;
 /** 아직 끝나지 않은 앱. 테스트가 실패해도 afterEach가 정리해 다음 테스트로 번지지 않는다. */
@@ -44,22 +46,16 @@ function captureOutput(app: ElectronApplication) {
 afterEach(async ({ task }) => {
   const failed = task.result?.state === 'fail';
   if (failed && appLog.length > 0) console.error(`--- 앱 출력(최근 ${APP_LOG_LINES}줄) ---\n${appLog.join('\n')}`);
-  if (failed) await captureWindows(task.id);
-  await Promise.all([...running].map((app) => {
+  await Promise.all([...running].map(async (app) => {
+    await evidence.seal(app);
     const exited = exitOf(app);
     killTree(app);
-    return exited;
+    await exited;
   }));
+  evidence.finish(failed, task.id);
   appLog.length = 0;
   rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
-/** 실패한 순간의 창을 남긴다(CI가 E2E_SHOT_DIR을 산출물로 올린다). */
-async function captureWindows(name: string) {
-  const dir = process.env.E2E_SHOT_DIR;
-  if (!dir) return;
-  const pages = [...running].flatMap((app) => app.windows());
-  await Promise.all(pages.map((page, i) => page.screenshot({ path: path.join(dir, `${name}-${i}.png`), timeout: 3_000 }).catch(() => undefined)));
-}
 /** 엔진 자식까지 끝낸다. Windows는 자식이 남으면 데이터 폴더를 지울 수 없다. */
 function killTree(app: ElectronApplication) {
   const child = app.process();
@@ -78,12 +74,14 @@ export async function launch(dir = dataDir, { args = ['--ozone-platform=x11'], e
   running.add(app);
   void exitOf(app).then(() => running.delete(app));
   app.context().setDefaultTimeout(ACTION_TIMEOUT_MS);
+  await evidence.record(app);
   const library = await app.firstWindow();
   await library.waitForSelector('.library-screen');
   return { app, library };
 }
 /** 사용자의 앱 종료와 같은 경로(before-quit → 초안 저장 → 엔진 flush)로 끝낸다. app.close()는 창을 하나씩 닫아 목록 창이 남는다. */
 export async function quit(app: ElectronApplication) {
+  await evidence.seal(app);
   const exited = exitOf(app);
   void app.evaluate(({ app: electronApp }) => electronApp.quit()).catch(() => undefined);
   let timer: NodeJS.Timeout | undefined;

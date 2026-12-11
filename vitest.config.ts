@@ -16,6 +16,7 @@ const E2E_WORKERS = process.platform === 'linux' ? Math.max(1, Math.floor(availa
 
 export default defineConfig({
   test: {
+    reporters: ['default', ...(process.env.GITHUB_ACTIONS ? ['github-actions', './e2e/support/failure-reporter.ts'] : [])],
     projects: [
       { test: { name: 'unit', include: ['frontend/**/*.test.ts', 'scripts/**/*.test.ts'], environment: 'node', testTimeout: UNIT_BUDGET_MS } },
       { test: { name: 'e2e', include: ['e2e/**/*.e2e.ts'], environment: 'node', globalSetup: 'e2e/support/setup.ts', testTimeout: E2E_BUDGET_MS, expect: { poll: { timeout: E2E_POLL_MS } }, hookTimeout: E2E_SETUP_BUDGET_MS, maxWorkers: E2E_WORKERS } },
