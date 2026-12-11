@@ -98,6 +98,10 @@ run = "node scripts/budget.mjs test:e2e -- env -u WAYLAND_DISPLAY xvfb-run -a np
 # Windows에는 Wayland·xvfb가 없어 Electron을 바로 띄운다(CI windows 러너 전용 경로).
 run_windows = "node scripts/budget.mjs test:e2e -- npm run test:e2e --"
 
+[tasks."test:affected"]
+description = "origin/dev 이후 바뀐 파일에 영향받는 e2e만 실행 (영향을 모르면 전체)"
+run = "node scripts/e2e-plan.mjs --run"
+
 [tasks."check:web"]
 description = "웹·데스크톱 정적 점검: 린트, 미사용 코드, 모듈 경계, 중복"
 run = ["npm run lint", "npm run check:unused", "npm run check:deps", "npm run check:dupes", "scripts/optional-tool.sh cargo-machete cargo machete engine"]
