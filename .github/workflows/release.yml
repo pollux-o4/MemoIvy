@@ -38,6 +38,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      checks: read
       pull-requests: read
       actions: read
     outputs:
@@ -55,6 +56,10 @@ jobs:
     needs: ci-gate
     if: needs.ci-gate.outputs.passed != 'true'
     uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
 
   candidates:
     needs: [draft, ci-gate, ci]

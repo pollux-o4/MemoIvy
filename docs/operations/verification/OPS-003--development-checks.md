@@ -21,6 +21,7 @@
 - 타입·정적 검사: `npm run typecheck`, `mise run check:web`. 배포 번들 확인은 `npm run build:web`(웹), `npm run build:storybook`(Storybook).
 - 화면 상호작용·접근성: `mise run test:stories`.
 - Electron 창·저장 복원: `mise run test:e2e`. 합성 데이터와 가상 X 화면 사용.
+- 변경에 영향받는 e2e: `mise run test:affected`. 규칙은 `scripts/lib/e2e-impact.mjs`에서 일괄 관리하고, 규칙에 없는 파일은 전체 실행.
 - 캔버스 프레임·메모리: OPS-004의 PERF 검사. 실제 GPU·Wayland 결과와 헤드리스 결과는 구분하여 기록.
 - 배포 전 이력 검사: `mise run check:secrets`.
 
@@ -40,7 +41,8 @@
 - 브라우저 준비: `setup:browsers`에서 Playwright 버전에 맞는 헤드리스 Chromium 자동 설치. 로컬·CI 공용.
 - CI(`.github/workflows/ci.yml`): `dev`·`main` 푸시와 PR마다 실행. 대상은 정적 점검·단위 테스트, Linux·Windows Electron e2e, 비밀정보 검사.
 - 검사 추가·변경: mise 작업에서만 수정하고 워크플로에서는 호출만 수행. 도구 준비는 `.github/actions/setup`에서 공유.
-- e2e 실패 시: 화면 캡처를 산출물로 업로드.
+- e2e 범위: dev에서 마지막으로 통과한 커밋 이후의 변경 기준. 출시 PR이 열려 있거나 기준이 불분명하면 전체 실행. 전체를 통과한 커밋에만 `전체 검사` 체크 기록.
+- e2e 실패 시: 실행 요약에 명세 ID·멈춘 위치·재현 명령 표시. 동작 추적(Playwright trace)과 마지막 화면은 `e2e-evidence` 산출물로 업로드. 추적은 `npx playwright show-trace <파일>`로 확인.
 - 브랜치·출시 흐름: `decisions/release`의 current ADR, 출시 절차는 OPS-005.
 
 ### 의존성 갱신

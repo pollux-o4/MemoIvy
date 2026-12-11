@@ -1,0 +1,20 @@
+name: Release PR
+# dev→main PR이 열리면 dev 전체 검사를 실행한다. 그 뒤 dev 푸시는 e2e-plan이 전체로 돌린다(OPS-005).
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  full-check:
+    if: github.head_ref == 'dev' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref dev
+        env:
+          GH_TOKEN: ${{ github.token }}
