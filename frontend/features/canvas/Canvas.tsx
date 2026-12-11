@@ -24,6 +24,7 @@ import { readLinkStyle } from '../../shared/link_style';
 import { canvasTitle } from './model/labels';
 import { canMoveInto, MAX_PROJECT_DEPTH } from './model/scope_model';
 import { useCardMenu } from './interaction/input/useCardMenu';
+import { useAfterSave } from './interaction/state/useAfterSave';
 import { useBranchFocus } from './interaction/state/useBranchFocus';
 import { useStableHandlers } from './interaction/state/useStableHandlers';
 import { useSelectionActions } from './interaction/commands/useSelectionActions';
@@ -36,6 +37,9 @@ import { useCanvasSelection } from './interaction/state/useCanvasSelection';
 import { useCanvasCamera } from './interaction/camera/useCanvasCamera';
 import { useCanvasLayout } from './interaction/state/useCanvasLayout';
 import { useFanQuiet } from './interaction/state/useFanQuiet';
+
+type BranchKind = 'child' | 'sibling';
+type BranchFrom = { seed: string; at?: CanvasPoint };
 
 // 카드 치수의 원본은 model/align. CSS(카드·부채)는 이 변수만 읽는다.
 const CARD_SIZE_VARS = { '--card-width': `${CARD_WIDTH}px`, '--card-height': `${CARD_HEIGHT}px`, '--card-radius': `${CARD_RADIUS}px` } as React.CSSProperties;
@@ -57,7 +61,7 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
   const { activeScope, scopedProject } = scopeState;
   const notes = useMemo(() => store.notes.filter((note) => (note.canvas.parent ?? null) === activeScope), [store.notes, activeScope]);
   const { noteById, positions, cardRects, selectedRects } = useCanvasLayout(notes, draftPositions, selected);
-  const { motion, camera, triggerLink, reveal, fitView, resetZoom } = useCanvasCamera({ host, notes, noteById, scope: activeScope, cardRects, selected, selectedRects, idle: mode === 'idle' });
+  const { motion, camera, triggerLink, reveal, fitView, resetZoom } = useCanvasCamera({ host, allNotes: store.notes, notes, noteById, scope: activeScope, cardRects, selected, selectedRects, idle: mode === 'idle' });
   const commands = useCanvasCommands({ store, notes, positions, selected, activeScope, setDraftPositions: setPendingPositions, triggerLink });
   const clipboard = useCanvasClipboard({ store, notes, positions, selected, activeScope, onPasted: (ids) => selectAndReveal(ids) });
   const movable = (target: string, ids: string[]) => canMoveInto(target, ids, store.notes);
@@ -77,11 +81,14 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
   const actions = useSelectionActions({ store, selected, selectedNote, openCard, clipboard, toggleDone: commands.toggleDone, requestDelete: setDeleteTarget, requestRename: () => setRenameRequest((count) => count + 1) });
   const createItem = (project: boolean) => { void store.createNote({ project, parent: activeScope }).then((note) => { if (note) { selectAndReveal([note.id]); onOpenNote(note.id); } }).catch(() => undefined); };
   // 새 가지는 고르고 바로 이름 칸에 포커스한다(생각하고 Tab, 다시 생각).
-  const branch = (kind: 'child' | 'sibling', from?: { seed: string; at?: CanvasPoint }) => { if (store.saving) return; void commands.addBranch(kind, from).then((note) => { if (note) { selectAndReveal([note.id]); setRenameRequest((count) => count + 1); } }).catch(() => undefined); };
-  const groupSelected = async () => {
-    if (!selected.length || store.saving || mode !== 'idle' || scopeState.depth >= MAX_PROJECT_DEPTH) return;
+  const addBranch = (kind: BranchKind, from?: BranchFrom) => { void commands.addBranch(kind, from).then((note) => { if (note) { selectAndReveal([note.id]); setRenameRequest((count) => count + 1); } }).catch(() => undefined); };
+  const group = async () => {
     try { const project = await commands.group(); if (project) { setSelected([project.id]); onOpenNote(project.id); } } catch { /* 저장 오류는 상태 막대가 알린다 */ }
   };
+  const afterSave = useAfterSave<{ kind: BranchKind; from?: BranchFrom } | 'group'>(store.saving, (action) => { if (action === 'group') void group(); else addBranch(action.kind, action.from); });
+  // 기다리는 사이 선택이 바뀌어도 누른 순간의 카드에서 뻗는다.
+  const branch = (kind: BranchKind, from: BranchFrom | undefined = selected.length === 1 ? { seed: selected[0] } : undefined) => afterSave({ kind, from });
+  const groupSelected = () => { if (selected.length && mode === 'idle' && scopeState.depth < MAX_PROJECT_DEPTH) afterSave('group'); };
   const liftSelected = () => { if (scopedProject && selected.length) commands.moveInto(selected, scopedProject.canvas.parent ?? null); };
   const fan = useFanQuiet();
   const pointer = useCanvasPointer({
@@ -97,12 +104,12 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
     align: commands.align, undo: commands.history.undo, redo: commands.history.redo,
     removeSelected: actions.remove, toggleDone: actions.toggleDone,
     connectSelected: () => openLinkPicker.current?.(),
-    fit: fitView, resetZoom, groupSelected: () => void groupSelected(), liftSelected,
+    fit: fitView, resetZoom, groupSelected, liftSelected,
     nudge: commands.nudge, cancelInteraction: pointer.cancel,
     copy: actions.copy, cut: actions.cut, paste: actions.paste, duplicate: actions.duplicate, rename: actions.rename,
     openMenu: () => cardMenu.openForSelection(selected),
-    addChild: () => { if (selected.length !== 1 || store.saving) return false; branch('child'); return true; },
-    addSibling: () => { if (!commands.canAddSibling() || store.saving) return false; branch('sibling'); return true; },
+    addChild: () => { if (selected.length !== 1) return false; branch('child'); return true; },
+    addSibling: () => { if (!commands.canAddSibling()) return false; branch('sibling'); return true; },
   });
 
   // 카드·인스펙터 동작은 최신 상태를 읽되 참조는 고정한다(끌기 중 카드 200장·인스펙터가 다시 그려지지 않게).
@@ -121,7 +128,7 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
     saveText: actions.saveText,
     color: (note: Note, color: string) => actions.recolor([note.id], color),
     close: () => setSelected([]),
-    addBranch: () => { if (!store.saving) branch('child'); },
+    addBranch: () => branch('child'),
     open: (note: Note) => openCard(note),
     openAsNote: (note: Note) => openCard(note, true),
     lift: liftSelected,
@@ -164,12 +171,12 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
       <SettingsButton onClick={onOpenSettings}/>
       <CreationMenu onCreate={createItem} projectAllowed={scopeState.depth < MAX_PROJECT_DEPTH}/>
     </>}/>
-    {selected.length > 1 && <AlignmentBar count={selected.length} onAlign={commands.align} onDelete={() => setDeleteTarget(selected)} onGroup={() => void groupSelected()} onLift={scopedProject ? liftSelected : undefined}/>}
+    {selected.length > 1 && <AlignmentBar count={selected.length} onAlign={commands.align} onDelete={() => setDeleteTarget(selected)} onGroup={groupSelected} onLift={scopedProject ? liftSelected : undefined}/>}
     {(scopeState.path.length > 0 || hasProjects) && <CanvasNavigator path={scopeState.path} shortcuts={scopeState.shortcuts} scopedProject={scopedProject} onNavigate={scopeState.navigate} onTogglePin={(project) => void store.updateNote(project, undefined, { pinned: !project.canvas.pinned })}/>}
     <div ref={host} className={`canvas-board${mode === 'pan' ? ' panning' : ''}${pointer.connectPicking ? ' picking' : ''}`} role="application" aria-label="캔버스"
       {...pointer.board}
 >
-      <CanvasWorld camera={camera} notes={notes} allNotes={store.notes} scope={activeScope} positions={positions} selected={selected} focus={focus}
+      <CanvasWorld camera={camera} moving={motion.moving} notes={notes} allNotes={store.notes} scope={activeScope} positions={positions} selected={selected} focus={focus}
         quiet={fan.quiet} dropTarget={pointer.dropTarget} connect={connectView} guides={pointer.guides} linkStyle={linkStyle} sampleForLink={motion.sampleForLink} actions={cardActions}/>
       {cardMenu.menu && <CardMenu at={cardMenu.menu.at} notes={selectedNotes} actions={actions} onClose={cardMenu.close}/>}
       {pointer.connectPicking && <p className="canvas-pick-hint" role="status">이을 메모를 누르세요 · 빈 곳은 새 가지 · Esc 취소</p>}

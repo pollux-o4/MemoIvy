@@ -84,6 +84,14 @@ export function linkPreview(handlers: { open(url: string): void }): Extension {
 
     private track(position: number | null, source: 'pointer' | 'caret') {
       if (position === null) return;
+      // 고른 글자 위에서는 선택 서식 도구 모음이 주인공이라 미리보기가 물러난다(팝업 하나).
+      // 선택 밖 링크를 가리키면 그 링크를 보려는 것이므로 그대로 띄운다.
+      const { empty, from, to } = this.view.state.selection.main;
+      if (!empty && !this.card.editing && (source === 'caret' || (position >= from && position <= to))) {
+        this.clearPending();
+        if (this.shown) this.hide();
+        return;
+      }
       const link = findLinkAt(this.view.state.doc.toString(), position);
       if (!link) {
         if (source === 'caret') this.dismissed = null;

@@ -3,7 +3,7 @@
 - 문서 규칙: `.init_rules`에서 RULE ID로 검색.
 - "프로젝트 정리 진행": `.init_rules` 기준 문서 정리. 변경 동작은 명세(검증 테스트 ID 연결)·C3 구조·코드 경로에 반영, 공문서체(번역체·수동태 지양), `.init_rules`는 공통 원본 심링크이므로 init-rules 저장소에서만 변경.
 - 프로젝트 문서: `docs`에서 관심사로 검색.
-- 개발 검증: 운영 문서에서 `verification`으로 검색.
+- 개발 검증: OPS-003의 원칙 우선 적용. 절차도 같은 문서 참조.
 - 데스크톱 개발·검증: OPS-004로 검색.
 - Electron 자동 조작·캡처: `mise run test:e2e` 또는 같은 격리(`env -u WAYLAND_DISPLAY`, `--ozone-platform=x11`, `xvfb-run`)로만. Wayland에서 `xvfb-run`만으로는 실제 화면에 창이 떠 입력을 가져간다.
 - 테스트 실행: 변경 영역의 `mise run test:<영역>`을 사용한다. 전체 실행은 요청 시에만 한다.

@@ -1,0 +1,10 @@
+/* 선택 글자 서식 도구 모음: 메뉴 표면과 같은 바탕·그림자, 버튼은 아이콘 버튼 크기. CodeMirror가 이 요소에 직접 cm-tooltip을 붙인다.
+   z-index는 링크 미리보기 카드(50) 아래: 선택 밖 링크를 가리켜 띄운 카드가 지금 조작 대상이라 도구 모음이 가리지 않는다. */
+.cm-tooltip.md-selection-toolbar { z-index: 40; display: flex; border: 0; gap: 2px; padding: 3px; border-radius: 10px; color: var(--memoivy-text); background: var(--memoivy-raised); box-shadow: 0 0 0 1px var(--memoivy-hairline), 0 4px 12px var(--memoivy-shadow); transition: opacity 120ms ease-out 60ms, transform 120ms ease-out 60ms; }
+@starting-style { .md-selection-toolbar { opacity: 0; transform: translateY(3px); } }
+.md-selection-toolbar button { display: grid; width: 30px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: 7px; color: var(--memoivy-muted); background: transparent; cursor: pointer; }
+.md-selection-toolbar button:hover { color: var(--memoivy-text); background: var(--memoivy-hover); }
+.md-selection-toolbar button[aria-pressed="true"] { color: var(--memoivy-accent); background: color-mix(in srgb, var(--memoivy-accent) 13%, transparent); }
+.md-selection-toolbar button:focus-visible { outline: 2px solid var(--memoivy-accent); outline-offset: -2px; }
+.cm-editor.is-selecting .md-selection-toolbar { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .md-selection-toolbar { transition: none; } }

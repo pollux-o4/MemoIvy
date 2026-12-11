@@ -6,7 +6,7 @@ import { serveStorybook } from './lib/storybook-static.mjs';
 const STORY = 'screens-window-states--canvas-large';
 const CYCLES = 50;
 const LIMIT = 0.10;
-const storybook = await serveStorybook({ build: !process.argv.includes('--no-build') });
+const storybook = await serveStorybook({ build: process.argv.includes('--no-build') ? false : 'auto' });
 const browser = await chromium.launch({ headless: true, args: ['--js-flags=--expose-gc'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

@@ -14,7 +14,7 @@ export interface Section {
 export const SECTIONS: readonly Section[] = [
   { root: 'Onboarding', from: /^frontend\/design\//, purpose: '색·글자 토큰과 문서 지도를 먼저 보려면', codePath: 'frontend/design' },
   { root: 'Screens', from: /^frontend\/app\/App\.stories\.tsx$/, purpose: '창 화면을 상태별로 살펴보려면', codePath: 'frontend/features' },
-  { root: 'Interactions', from: /^frontend\/app\/Interactions\.stories\.tsx$/, purpose: '펼침·키보드·저장 실패 같은 조작을 재현하려면', codePath: 'frontend/app' },
+  { root: 'Interactions', from: /^frontend\/app\/Interactions(?:\.\w+)?\.stories\.tsx$/, purpose: '펼침·키보드·저장 실패 같은 조작을 재현하려면', codePath: 'frontend/app' },
 ];
 
 /** 파일 위치에 맞는 최상위 묶음. 어느 묶음에도 속하지 않으면 undefined. */

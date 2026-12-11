@@ -72,31 +72,35 @@ run = "npx playwright install chromium --only-shell"
 
 [tasks."test:web"]
 depends = ["setup:browsers"]
-description = "화면 순수 로직 단위 테스트 (Vitest)"
-run = "npm run test:unit"
+description = "화면 순수 로직 단위 테스트 (Vitest, 2분 경고·5분 중단)"
+run = "node scripts/budget.mjs test:web -- npm run test:unit"
 
 [tasks."test:stories"]
 depends = ["setup:browsers"]
-description = "Storybook 상호작용·접근성 (현재 코드로 정적 빌드 후 검사, 실행 중인 Storybook 불필요)"
-run = "npm run test:stories"
+description = "Storybook 상호작용·접근성 (입력이 바뀌었을 때만 정적 빌드 후 검사, 2분 경고·5분 중단, 실행 중인 Storybook 불필요)"
+run = "node scripts/budget.mjs test:stories -- npm run test:stories"
 
 [tasks."test:perf"]
 depends = ["setup:browsers"]
 description = "캔버스 조작 부드러움 (카드 200장: 이동·확대·드래그·가지 초점 프레임 예산, 헤드리스)"
-run = "npm run test:perf"
+run = "node scripts/budget.mjs test:perf -- npm run test:perf"
 
 [tasks."test:memory"]
 depends = ["setup:browsers"]
 description = "큰 캔버스 화면 전환·드래그 50회 후 GC 힙 회복 검사 (헤드리스)"
-run = "npm run test:memory"
+run = "node scripts/budget.mjs test:memory -- npm run test:memory"
 
 [tasks."test:e2e"]
 depends = ["setup:browsers"]
 description = "Electron 정합 작동: 합성 데이터로 작성·동기화·재시작 복원 (가상 X 화면, 사용자 화면에 창을 띄우지 않음)"
 env = { MEMOIVY_HEADLESS = "1" }
-run = "env -u WAYLAND_DISPLAY xvfb-run -a npm run test:e2e --"
+run = "node scripts/budget.mjs test:e2e -- env -u WAYLAND_DISPLAY xvfb-run -a npm run test:e2e --"
 # Windows에는 Wayland·xvfb가 없어 Electron을 바로 띄운다(CI windows 러너 전용 경로).
-run_windows = "npm run test:e2e --"
+run_windows = "node scripts/budget.mjs test:e2e -- npm run test:e2e --"
+
+[tasks."test:affected"]
+description = "origin/dev 이후 바뀐 파일에 영향받는 e2e만 실행 (영향을 모르면 전체)"
+run = "node scripts/e2e-plan.mjs --run"
 
 [tasks."check:web"]
 description = "웹·데스크톱 정적 점검: 린트, 미사용 코드, 모듈 경계, 중복"

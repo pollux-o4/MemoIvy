@@ -48,6 +48,52 @@ export const KeyboardFocus: Story = {
   },
 };
 
+const titleOnlySnapshot = (): Snapshot => {
+  const note: Note = { id: childId, text: 'Temp', color: 'yellow', modified: now, canvas: { position: [0, 0], next: [], done: false, parent: null } };
+  return { notes: [note], assets: [], revision: 1, savedRevision: 1, preferences: { expandedProjects: [], expandedNotes: [], navigation: {}, autoPrune: false } };
+};
+
+export const TitleOnlyCardSpacing: Story = {
+  render: () => frame(createMockBridge(titleOnlySnapshot()), 'library'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = await canvas.findByText('Temp');
+    const card = title.closest('.note-card') as HTMLElement;
+    const more = within(card).getByRole('button', { name: '더 보기' });
+    const box = card.getBoundingClientRect();
+    const gap = (el: Element) => { const r = el.getBoundingClientRect(); return [r.top - box.top, box.bottom - r.bottom]; };
+    const [titleTop, titleBottom] = gap(title);
+    const [moreTop, moreBottom] = gap(more);
+    await expect(Math.min(moreTop, moreBottom)).toBeGreaterThanOrEqual(6);
+    await expect(Math.abs(moreTop - moreBottom)).toBeLessThanOrEqual(1);
+    await expect(Math.abs(titleTop - titleBottom)).toBeLessThanOrEqual(1);
+  },
+};
+
+const expectMaximizeRoundTrip = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const button = await canvas.findByRole('button', { name: '최대화' });
+  const icon = button.innerHTML;
+  await userEvent.click(button);
+  const restore = await canvas.findByRole('button', { name: '이전 크기로 복원' });
+  await expect(restore.innerHTML).not.toBe(icon);
+  // 툴팁은 title(올리기 전) 또는 data-tip(올린 뒤)에 있다.
+  await userEvent.hover(restore);
+  await expect(restore.dataset.tip ?? restore.title).toBe('이전 크기로 복원');
+  await userEvent.click(restore);
+  await expect((await canvas.findByRole('button', { name: '최대화' })).innerHTML).toBe(icon);
+};
+
+export const MaximizeRestoreCanvas: Story = {
+  render: () => frame(createMockBridge(projectSnapshot()), 'canvas', undefined, [900, 600]),
+  play: async ({ canvasElement }) => expectMaximizeRoundTrip(canvasElement),
+};
+
+export const MaximizeRestoreLibrary: Story = {
+  render: () => frame(createMockBridge(librarySnapshot()), 'library'),
+  play: async ({ canvasElement }) => expectMaximizeRoundTrip(canvasElement),
+};
+
 export const SaveFailure: Story = {
   render: () => {
     const mock = createMockBridge();
@@ -128,6 +174,32 @@ export const InspectorActions: Story = {
     await expect(memo.queryByRole('button', { name: '메모로 열기' })).toBeNull();
     const chips = canvasElement.querySelectorAll('.canvas-inspector kbd');
     await expect([...chips].every((chip) => chip.classList.contains('inspector-kbd'))).toBe(true);
+  },
+};
+
+const otherProjectSnapshot = (): Snapshot => {
+  const base = projectSnapshot();
+  const other: Note = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb5', text: '# 다른 프로젝트', color: 'green', modified: now, canvas: { position: [320, 0], next: [], done: false, parent: null, project: true } };
+  return { ...base, notes: [...base.notes, other] };
+};
+
+/** 스크롤하는 인스펙터 안에서도 메뉴가 잘리거나 패널을 밀지 않는다(UI-001). */
+export const InspectorProjectMenu: Story = {
+  render: () => frame(createMockBridge(otherProjectSnapshot()), 'canvas', projectId, [900, 420]),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByRole('article');
+    const memo = await selectCard(canvasElement, '하위 메모');
+    const trigger = await memo.findByRole('button', { name: '프로젝트로 옮기기' });
+    const panel = canvasElement.querySelector('.canvas-inspector') as HTMLElement;
+    trigger.scrollIntoView({ block: 'nearest' });
+    const before = [panel.scrollTop, panel.scrollHeight];
+    await userEvent.click(trigger);
+    const items = within(await memo.findByRole('menu', { name: '옮길 프로젝트 선택' })).getAllByRole('menuitem');
+    await expect([panel.scrollTop, panel.scrollHeight]).toEqual(before);
+    await waitFor(() => expect(items.every((item) => {
+      const { x, y, width, height } = item.getBoundingClientRect();
+      return item.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    })).toBe(true));
   },
 };
 

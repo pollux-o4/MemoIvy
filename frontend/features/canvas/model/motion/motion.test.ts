@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { Coast, Spring, centeredOn, fitting, firstLayout, pulseSample, zoomAt } from './index';
+import { Coast, Spring, cameraOf, centeredOn, fitting, pulseSample, viewOf, zoomAt } from './index';
 
 test('critical spring advances monotonically and settles at its target', () => {
   const spring = new Spring(0, 1, 0.3, 1, 0.0005);
@@ -14,20 +14,19 @@ test('critical spring advances monotonically and settles at its target', () => {
   assert.equal(spring.value, 1);
 });
 
-test('fitting uses 72px padding, centers bounds and limits zoom', () => {
+test('fitting pads by 72px (less across narrow windows), centers bounds and limits zoom', () => {
   const camera = fitting({ x: 5000, y: 5000, w: 240, h: 156 }, [1000, 700]);
   assert.equal(camera.zoom, 1);
   assert.deepEqual(camera, centeredOn({ x: 5000, y: 5000, w: 240, h: 156 }, [1000, 700], 1));
   const huge = fitting({ x: 0, y: 0, w: 20_000, h: 20_000 }, [1000, 700]);
   assert.equal(huge.zoom, 0.05);
+  assert.ok(Math.abs(fitting({ x: 0, y: 0, w: 1000, h: 100 }, [360, 600]).zoom - 0.3024) < 1e-9, '좁은 창은 가로 여백을 줄인다');
 });
 
-test('first layout fits all cards and recenters an offscreen selection at 100%', () => {
-  const cards = [{ x: 0, y: 0, w: 200, h: 100 }, { x: 300, y: 0, w: 100, h: 100 }];
-  assert.equal(firstLayout([], [], [1000, 700]), null);
-  assert.deepEqual(firstLayout(cards, [], [1000, 700]), fitting({ x: 0, y: 0, w: 400, h: 100 }, [1000, 700]));
-  const outside = { x: 2000, y: 1000, w: 100, h: 100 };
-  assert.deepEqual(firstLayout(cards, [outside], [1000, 700]), centeredOn(outside, [1000, 700], 1));
+test('a view keeps its center when the window size changes', () => {
+  const view = viewOf({ x: 100, y: 50, zoom: 0.5 }, [1000, 700]);
+  assert.deepEqual(view, { x: 1100, y: 750, zoom: 0.5 });
+  assert.deepEqual(viewOf(cameraOf(view, [400, 300]), [400, 300]), view);
 });
 
 test('coast slows exponentially, stops below threshold, and caps starting speed', () => {

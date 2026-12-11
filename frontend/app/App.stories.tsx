@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { EditorView } from '@codemirror/view';
 import { App } from './App';
 import markdownImage from '../../fixtures/attachments/dc76b5742600dc4aa297c35649b08ed26ee3b9f7972166b061752681cb134eb8.png?inline';
 import windowKinds from '../../desktop/window_kinds.json';
@@ -67,6 +68,34 @@ export const EditorPinned: Story = {
     });
     await userEvent.click(canvas.getByRole('button', { name: '더보기' }));
     expect(await canvas.findByRole('menuitemcheckbox', { name: '항상 위에 고정' })).toHaveAttribute('aria-checked', 'true');
+  },
+};
+const formatNoteId = '00000000-0000-4000-8000-000000000008';
+const formatSnapshot = (): Snapshot => ({
+  notes: [{ id: formatNoteId, text: '장보기 목록\n- [ ] 우유\n- [ ] 달걀', color: 'yellow', modified: 1794583991, canvas: { position: [0, 0], next: [], done: false, parent: null } }],
+  assets: [], revision: 1, savedRevision: 1, preferences: { expandedProjects: [], expandedNotes: [], navigation: {}, autoPrune: false },
+});
+/** 이슈 #17: 글자를 고르면 선택 위에 글자 서식이 뜨고, 줄 서식은 하단 상태 줄에서 커서 줄에 건다. */
+export const EditorFormatTools: Story = {
+  render: () => previewApp('note', formatNoteId, formatSnapshot()),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const lineBar = await canvas.findByRole('toolbar', { name: '줄 서식' });
+    // 줄 서식 막대가 편집기보다 먼저 그려질 수 있으므로 편집기가 붙을 때까지 기다린다.
+    const content = await waitFor(() => {
+      const surface = canvasElement.querySelector<HTMLElement>('.cm-content');
+      if (!surface) throw new Error('편집기가 아직 붙지 않았습니다.');
+      return surface;
+    });
+    const view = EditorView.findFromDOM(content) as EditorView;
+    // 커서가 끝 줄(체크 목록)에 있으면 하단의 체크 목록이 눌려 보인다.
+    await waitFor(() => expect(within(lineBar).getByRole('button', { name: '체크 목록' })).toHaveAttribute('aria-pressed', 'true'));
+    view.dispatch({ selection: { anchor: 0, head: 3 } });
+    const selectionBar = await canvas.findByRole('toolbar', { name: '글자 서식' });
+    await userEvent.click(within(selectionBar).getByRole('button', { name: '굵게' }));
+    await expect(view.state.doc.line(1).text).toBe('**장보기** 목록');
+    await waitFor(() => expect(within(canvas.getByRole('toolbar', { name: '글자 서식' })).getByRole('button', { name: '굵게' })).toHaveAttribute('aria-pressed', 'true'));
+    await expect(document.activeElement).toBe(content);
   },
 };
 export const Canvas: Story = { render: () => previewApp('canvas') };
