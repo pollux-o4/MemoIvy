@@ -114,6 +114,7 @@ pub(crate) fn preference_defaults() -> Value {
         "autoPrune": false,
         "appearance": { "theme": "system", "motion": "system" },
         "canvasLinkStyle": "curve",
+        "language": "system",
     })
 }
 
@@ -184,6 +185,11 @@ pub(super) fn validate_preference(k: &str, v: &Value) -> Result<(), ApiError> {
                     "INVALID_PARAMS",
                     "canvasLinkStyle must be curve, straight or orthogonal",
                 ));
+            }
+        }
+        "language" => {
+            if !matches!(v.as_str(), Some("system" | "ko" | "en")) {
+                return Err(err("INVALID_PARAMS", "language must be system, ko or en"));
             }
         }
         "autoPrune" => {

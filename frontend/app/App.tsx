@@ -11,6 +11,7 @@ import { Settings } from '../features/settings/Settings';
 import { Help } from '../features/help/Help';
 import type { HelpTopic } from '../shared/helpTopic';
 import { useAppearance } from '../shared/appearance';
+import { readLanguage, useLanguage } from '../shared/language';
 import { useWindowFrame } from '../shared/useWindowFrame';
 import { installTooltips } from '../shared/tooltip';
 import { t } from '../shared/i18n';
@@ -29,6 +30,7 @@ export function App({ bridge, preview, initialScreen, initialId, initialFilesTab
   const [navigationError, setNavigationError] = useState<string | null>(null);
   const [helpTopic, setHelpTopic] = useState<HelpTopic | null>(null);
   useAppearance(store.snapshot?.preferences);
+  useLanguage(store.snapshot ? readLanguage(store.snapshot.preferences) : undefined, Boolean(window.memoivy) && !bridge);
   const frame = useWindowFrame(store.bridge);
   useEffect(() => installTooltips(), []);
   const localPreview = preview ?? (!bridge && !window.memoivy);

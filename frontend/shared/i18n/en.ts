@@ -220,6 +220,8 @@ export const en: Catalog = {
   'settings.display': "Display",
   'settings.theme': "Theme",
   'settings.themeHint': "System follows your operating system's light or dark setting.",
+  'settings.language': "Language",
+  'settings.languageHint': "System follows your operating system language.",
   'settings.reduceMotion': "Reduce motion",
   'settings.reduceMotionHint': "When on, shows the result right away instead of zoom and transition animations.",
   'settings.linkStyle': "Link style",

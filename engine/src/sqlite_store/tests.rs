@@ -304,6 +304,24 @@ fn canvas_link_style_preference_accepts_known_shapes_and_rejects_others() {
     assert_eq!(error.code, "INVALID_PARAMS");
 }
 #[test]
+fn language_preference_accepts_known_choices_and_rejects_others() {
+    let (_d, mut e) = open();
+    let saved = req(
+        &mut e,
+        "preference",
+        json!({"baseRevision":0,"key":"language","value":"en"}),
+    )
+    .unwrap();
+    assert_eq!(saved["snapshot"]["preferences"]["language"], "en");
+    let error = req(
+        &mut e,
+        "preference",
+        json!({"baseRevision":1,"key":"language","value":"ja"}),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "INVALID_PARAMS");
+}
+#[test]
 fn appearance_preference_accepts_known_choices_and_rejects_others() {
     let (_d, mut e) = open();
     let saved = req(

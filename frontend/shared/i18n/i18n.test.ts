@@ -1,11 +1,18 @@
 import { expect, test } from 'vitest';
 import { en } from './en';
-import { locale, resolveLocale, translate } from './index';
+import { locale, localeOf, resolveLocale, translate } from './index';
 import { ko } from './ko';
 
 test('a Korean OS language shows Korean and every other language shows English', () => {
   for (const language of ['ko', 'ko-KR', 'KO-kr', ' ko ']) expect(resolveLocale(language)).toBe('ko');
   for (const language of ['en-US', 'ja-JP', 'de', '', undefined]) expect(resolveLocale(language)).toBe('en');
+});
+
+test('a chosen language wins over the OS language, and system follows the OS', () => {
+  expect(localeOf('en', 'ko-KR')).toBe('en');
+  expect(localeOf('ko', 'en-US')).toBe('ko');
+  expect(localeOf('system', 'ko-KR')).toBe('ko');
+  expect(localeOf('system', 'en-US')).toBe('en');
 });
 
 test('unit tests run with the Korean screen language', () => {

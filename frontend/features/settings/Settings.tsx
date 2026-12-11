@@ -6,9 +6,11 @@ import { APPEARANCE_KEY, readAppearance, type AppearancePreference, type MotionC
 import { LINK_STYLE_KEY, LINK_STYLE_OPTIONS, readLinkStyle } from '../../shared/link_style';
 import type { MemoStore } from '../../shared/useMemoivy';
 import './settings.css';
-import { t } from '../../shared/i18n';
+import { LANGUAGE_NAMES, type LanguageChoice, t } from '../../shared/i18n';
+import { LANGUAGE_KEY, readLanguage } from '../../shared/language';
 
 const themeOptions: SegmentedOption<ThemeChoice>[] = [{ value: 'system', label: t('settings.system') }, { value: 'light', label: t('settings.light') }, { value: 'dark', label: t('settings.dark') }];
+const languageOptions: SegmentedOption<LanguageChoice>[] = [{ value: 'system', label: t('settings.system') }, { value: 'ko', label: LANGUAGE_NAMES.ko }, { value: 'en', label: LANGUAGE_NAMES.en }];
 const motionOptions: SegmentedOption<MotionChoice>[] = [{ value: 'system', label: t('settings.system') }, { value: 'reduce', label: t('settings.on') }, { value: 'full', label: t('settings.off') }];
 
 export function Settings({ store, onClose }: { store: MemoStore; onClose: () => void }) {
@@ -26,6 +28,7 @@ export function Settings({ store, onClose }: { store: MemoStore; onClose: () => 
     }
   };
   const linkStyle = readLinkStyle(store.snapshot?.preferences);
+  const language = readLanguage(store.snapshot?.preferences);
   const update = (patch: Partial<AppearancePreference>) => {
     const next = { ...appearance, ...patch };
     setDraft(next);
@@ -37,6 +40,7 @@ export function Settings({ store, onClose }: { store: MemoStore; onClose: () => 
     <main className="settings-main">
       <Section title={t('settings.display')}>
         <Row label={t('settings.theme')} hint={t('settings.themeHint')}><Segmented name={t('settings.theme')} options={themeOptions} value={appearance.theme} onChange={(theme) => update({ theme })}/></Row>
+        <Row label={t('settings.language')} hint={t('settings.languageHint')}><Segmented name={t('settings.language')} options={languageOptions} value={language} onChange={(value) => void store.request('preference', { key: LANGUAGE_KEY, value }).catch(() => undefined)}/></Row>
         <Row label={t('settings.reduceMotion')} hint={t('settings.reduceMotionHint')}><Segmented name={t('settings.reduceMotion')} options={motionOptions} value={appearance.motion} onChange={(motion) => update({ motion })}/></Row>
       </Section>
       <Section title={t('nav.canvas')}>

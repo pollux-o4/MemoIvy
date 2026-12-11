@@ -217,6 +217,8 @@ export const ko = {
   'settings.display': "화면",
   'settings.theme': "테마",
   'settings.themeHint': "시스템은 운영체제의 라이트·다크 설정을 따릅니다.",
+  'settings.language': "언어",
+  'settings.languageHint': "시스템은 운영체제 언어를 따릅니다.",
   'settings.reduceMotion': "모션 줄이기",
   'settings.reduceMotionHint': "켜면 확대·전환 애니메이션 대신 결과만 바로 보여 줍니다.",
   'settings.linkStyle': "연결선 모양",
