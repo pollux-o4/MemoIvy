@@ -4,6 +4,7 @@ import { createSaveQueue } from '../../shared/draft/saveQueue';
 import type { Note } from '../../shared/engine_contract';
 import { isConflict, TEXT_CONFLICT_MESSAGE } from '../../shared/text_write';
 import type { MemoStore } from '../../shared/useMemoivy';
+import { t } from '../../shared/i18n';
 
 // shortcut: 기준 revision·출발 본문 추적이 shared/draft/useDraft와 겹친다. 편집기 IME·충돌 선택 UI가 useDraft로 옮겨질 때 통합한다.
 export function useNoteDraft(store: MemoStore, note: Note | undefined) {
@@ -79,7 +80,7 @@ export function useNoteDraft(store: MemoStore, note: Note | undefined) {
     if (!dirty || await save()) return;
     // 실패 사유는 큐가 들고 있다(렌더 클로저의 error 상태는 이 시점에 아직 갱신 전일 수 있다).
     const reason = queue.lastError();
-    throw reason instanceof Error ? reason : new Error('저장에 실패했습니다.');
+    throw reason instanceof Error ? reason : new Error(t('save.failedPlain'));
   }), [store.bridge, dirty, save, queue]);
 
   const updateComposing = useCallback((value: boolean) => {

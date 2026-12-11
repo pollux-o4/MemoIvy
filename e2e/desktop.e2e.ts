@@ -197,6 +197,19 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     await quit(reopened.app);
   });
 
+  test('UI-003 · 운영체제 언어가 한국어가 아니면 영어 화면으로 열린다', async () => {
+    const { app, library } = await launch(undefined, { args: ['--ozone-platform=x11', '--lang=en-US'] });
+    expect(await library.evaluate(() => document.documentElement.lang)).toBe('en');
+    await library.getByRole('button', { name: 'Open canvas' }).first().waitFor();
+    await library.getByRole('button', { name: 'Settings', exact: true }).waitFor();
+    await quit(app);
+
+    const korean = await launch();
+    expect(await korean.library.evaluate(() => document.documentElement.lang)).toBe('ko');
+    await korean.library.getByRole('button', { name: '캔버스 열기' }).first().waitFor();
+    await quit(korean.app);
+  });
+
   test('NOTE-001 · 마지막 메모·캔버스 창을 닫을 때만 메모 목록으로 돌아간다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-close-canvas-'));
     const { app, library } = await launch(dir);

@@ -6,6 +6,7 @@ import { OUTLINE_SHORTCUTS } from '../../../../shared/shortcuts';
 import { directChildren } from '../../model/links/outline_tree';
 import type { OutlineRow } from '../../model/links/types';
 import { type Place, useOutlineDrag } from './useOutlineDrag';
+import { t } from '../../../../shared/i18n';
 
 /**
  * 3층 보조 · 가지 개요: 지금 화면 단계에서 선택 카드가 속한 가지를 들여쓰기 목록으로 보인다.
@@ -34,37 +35,37 @@ export function InspectorOutline({ rows, current, alsoFrom = [], labelOf, onSele
       // 개요 편집기 관례: 바꿀 수 없어도 포커스는 그 자리에 두고 이유만 알린다. 목록 밖으로는 화살표·클릭으로 나간다.
       event.preventDefault(); event.stopPropagation();
       if (event.shiftKey ? onOutdent(id) : onIndent(id)) { keep.current = id; setBlocked(undefined); return; }
-      setBlocked(event.shiftKey ? '이미 맨 위 단계예요' : '위에 같은 단계 항목이 없어요');
+      setBlocked(event.shiftKey ? t('outline.atTop') : t('outline.noSiblingAbove'));
       return;
     }
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
     event.preventDefault(); event.stopPropagation();
     if (event.altKey) {
-      if (onShift(id, step)) { keep.current = id; setBlocked(undefined); } else setBlocked(step < 0 ? '위로 옮길 같은 단계 항목이 없어요' : '아래로 옮길 같은 단계 항목이 없어요');
+      if (onShift(id, step)) { keep.current = id; setBlocked(undefined); } else setBlocked(step < 0 ? t('outline.cantMoveUp') : t('outline.cantMoveDown'));
       return;
     }
     list.current?.querySelectorAll<HTMLButtonElement>('[data-row]')[index + step]?.focus();
   };
-  return <section className="inspector-group" aria-label="가지 개요">
-    <header><b>가지 개요</b>
-      <button type="button" className="inspector-help" aria-label="가지 개요 단축키" title="가지 개요 단축키" aria-expanded={help} aria-controls="outline-shortcuts" onClick={() => setHelp(!help)}><Icon name="keyboard" size={14}/></button>
+  return <section className="inspector-group" aria-label={t('outline.title')}>
+    <header><b>{t('outline.title')}</b>
+      <button type="button" className="inspector-help" aria-label={t('outline.shortcuts')} title={t('outline.shortcuts')} aria-expanded={help} aria-controls="outline-shortcuts" onClick={() => setHelp(!help)}><Icon name="keyboard" size={14}/></button>
     </header>
     <Reveal open={help}><dl id="outline-shortcuts" className="outline-shortcuts">{OUTLINE_SHORTCUTS.map(([what, , keys]) => <div key={what}><dt><ShortcutKeys keys={keys}/></dt><dd>{what}</dd></div>)}</dl></Reveal>
     <ol ref={list} className="inspector-outline">
       {rows.map((row, index) => <li key={row.id} style={{ '--depth': row.depth } as React.CSSProperties} {...drag.target(row)}>
         <button data-row={row.id} {...drag.source(row)} aria-current={row.id === current ? 'true' : undefined} aria-keyshortcuts="Tab Shift+Tab Alt+ArrowUp Alt+ArrowDown"
-          title={row.project ? `${labelOf(row.id)} · 프로젝트` : labelOf(row.id)}
+          title={row.project ? `${labelOf(row.id)} · ${t('kind.project')}` : labelOf(row.id)}
           onClick={() => onSelect(row.id)} onBlur={() => setBlocked(undefined)} onKeyDown={(event) => onKeyDown(event, row.id, index)}>
           <span className={`outline-bullet${row.hasChildren ? ' has-children' : ''}`} aria-hidden="true">{row.project && <Icon name="project" size={11}/>}</span>
           <span className="outline-label">{labelOf(row.id)}</span>
-          {row.id === current && alsoFrom.length > 0 && <span className="outline-merge" title={`${alsoFrom.length + 1}곳에서 이어짐`}>+{alsoFrom.length}</span>}
+          {row.id === current && alsoFrom.length > 0 && <span className="outline-merge" title={t('outline.mergedFrom', { count: alsoFrom.length + 1 })}>+{alsoFrom.length}</span>}
         </button>
-        {onUnlink && children.has(row.id) && <button className="inspector-disconnect" aria-label={`${labelOf(row.id)} 연결 해제`} title="이 연결 해제 · 메모는 유지" onClick={() => onUnlink(row.id)}><Icon name="close" size={11}/></button>}
+        {onUnlink && children.has(row.id) && <button className="inspector-disconnect" aria-label={t('inspector.unlink', { title: labelOf(row.id) })} title={t('inspector.unlinkHint')} onClick={() => onUnlink(row.id)}><Icon name="close" size={11}/></button>}
       </li>)}
     </ol>
-    {alsoFrom.length > 0 && <div className="inspector-chips outline-also" role="group" aria-label="다른 곳에서도 이어짐">
-      <small title="이 메모로 들어오는 다른 연결. 개요는 한 갈래만 나무로 보여 줍니다.">다른 곳에서도 이어짐</small>
+    {alsoFrom.length > 0 && <div className="inspector-chips outline-also" role="group" aria-label={t('outline.alsoFrom')}>
+      <small title={t('outline.alsoFromHint')}>{t('outline.alsoFrom')}</small>
       {alsoFrom.map((id) => <button className="inspector-chip" key={id} title={labelOf(id)} onClick={() => onSelect(id)}>{labelOf(id)}</button>)}
     </div>}
     {/* 바꿀 수 없는 이유는 목록 아래에 잠깐 알린다(머리글을 비워 제목이 줄바꿈되지 않게). */}

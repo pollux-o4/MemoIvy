@@ -4,6 +4,7 @@ import type { Draft } from '../../../../shared/draft/useDraft';
 import { markdownPreview } from '../../../../shared/markdown/preview/model';
 import { PreviewList } from '../../../../shared/markdown/preview/PreviewList';
 import { MarkdownField } from '../../../../shared/markdown/surface/MarkdownField';
+import { t } from '../../../../shared/i18n';
 
 const PREVIEW_ROWS = 4;
 
@@ -29,7 +30,7 @@ export function InspectorBody({ text, edit, onToggleTask }: {
   }, [editing]);
 
   if (edit && showEditor) {
-    return <div ref={field} className="inspector-body editing" role="group" aria-label={`${edit.label} 편집`} onFocus={() => setEditing(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEditing(false); }}>
+    return <div ref={field} className="inspector-body editing" role="group" aria-label={t('inspector.editing', { label: edit.label })} onFocus={() => setEditing(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setEditing(false); }}>
       <MarkdownField className="inspector-intro" draft={edit.draft} label={edit.label} placeholder={edit.placeholder} onExternal={edit.onExternal}/>
     </div>;
   }
@@ -40,6 +41,6 @@ export function InspectorBody({ text, edit, onToggleTask }: {
   return <div className="inspector-body" role="group" aria-label={edit.label}
     onPointerUp={(event) => { if (event.button === 0 && !(event.target as HTMLElement).closest('button, a, input')) setEditing(true); }}>
     {list}
-    <button type="button" className="inspector-body-edit" aria-label={`${edit.label} 고치기`} title={`${edit.label} 고치기`} onClick={() => setEditing(true)}><Icon name="source" size={13}/></button>
+    <button type="button" className="inspector-body-edit" aria-label={t('inspector.edit', { label: edit.label })} title={t('inspector.edit', { label: edit.label })} onClick={() => setEditing(true)}><Icon name="source" size={13}/></button>
   </div>;
 }

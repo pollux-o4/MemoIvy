@@ -2,6 +2,7 @@ import { childCountLabel } from '../../../../shared/hierarchy';
 import type { Note } from '../../../../shared/engine_contract';
 import { Icon } from '../../../../shared/Icon';
 import { keyCap, type OpenAction, type OpenActionId, openActionTitle, openActions } from '../../model/open_actions';
+import { t } from '../../../../shared/i18n';
 
 /** 2층 · 상태와 주 동작: 한눈에 보는 상태 한 줄 + 가장 흔한 동작 하나(들어가기·열기), 프로젝트는 아래 행에 보조 '메모로 열기'. 완료는 상태 옆 토글. */
 export function InspectorPrimary({ note, childCount, tasks, onAction, onToggleDone }: {
@@ -10,12 +11,12 @@ export function InspectorPrimary({ note, childCount, tasks, onAction, onToggleDo
   onAction: Record<OpenActionId, () => void>; onToggleDone: () => void;
 }) {
   const project = Boolean(note.canvas.project);
-  const facts = [project && childCountLabel(childCount), tasks && `${project ? '완료' : '할 일'} ${tasks.short}`].filter(Boolean).join(' · ');
+  const facts = [project && childCountLabel(childCount), tasks && t(project ? 'progress.doneShort' : 'progress.todoShort', { short: tasks.short })].filter(Boolean).join(' · ');
   return <section className="inspector-primary">
     <div className="inspector-status">
-      <span title={tasks?.title}>{facts || (project ? '빈 프로젝트' : '할 일 없음')}</span>
-      <button className="inspector-done" aria-pressed={note.canvas.done} title="완료 상태 바꾸기 · Ctrl+Enter" onClick={onToggleDone}>
-        <Icon name="check" size={13}/>{note.canvas.done ? '완료됨' : '완료'}
+      <span title={tasks?.title}>{facts || (project ? t('project.empty') : t('task.none'))}</span>
+      <button className="inspector-done" aria-pressed={note.canvas.done} title={t('inspector.toggleDoneTitle')} onClick={onToggleDone}>
+        <Icon name="check" size={13}/>{note.canvas.done ? t('inspector.isDone') : t('inspector.markDone')}
       </button>
     </div>
     <div className="inspector-actions-stack">

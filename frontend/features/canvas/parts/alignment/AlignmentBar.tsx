@@ -5,6 +5,7 @@ import { ALIGN_GROUPS, type AlignGroup } from '../../model/alignment_actions';
 import { GroupFace } from './GroupFace';
 import { RootFace } from './RootFace';
 import { useFaceFocus } from './useFaceFocus';
+import { t } from '../../../../shared/i18n';
 
 type Face = 'root' | AlignGroup['id'];
 
@@ -22,7 +23,7 @@ export function AlignmentBar({ count, onAlign, onDelete, onGroup, onLift }: { co
     event.stopPropagation(); // 캔버스의 Esc(선택 해제)보다 먼저 한 단계만 올라간다.
     go('root');
   };
-  return <div ref={bar} className="alignment-bar" role="toolbar" aria-label={group ? `선택 항목 ${group.label}` : '선택 항목 정렬'} onKeyDown={onKeyDown}>
+  return <div ref={bar} className="alignment-bar" role="toolbar" aria-label={group ? t('align.barGroup', { label: group.label }) : t('align.bar')} onKeyDown={onKeyDown}>
     {group
       ? <GroupFace key={group.id} group={group} count={count} onBack={() => go('root')} onAlign={onAlign}/>
       : <RootFace key="root" count={count} returned={returned} onOpen={go} onDelete={onDelete} onGroup={onGroup} onLift={onLift}/>}

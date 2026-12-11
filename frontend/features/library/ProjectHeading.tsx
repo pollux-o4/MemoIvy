@@ -6,6 +6,7 @@ import type { Note } from '../../shared/engine_contract';
 import { progressLabel } from '../../shared/progress';
 import { useProgress } from '../../shared/ProgressProvider';
 import { TaskCountLabel, TaskProgress } from '../../shared/TaskProgress';
+import { t } from '../../shared/i18n';
 
 export function ProjectHeading({ id, label, childCount, note, store, onOpenNote, onOpenCanvas }: { id: string; label: string; childCount: number; note: Note; store: MemoStore; onOpenNote: (id: string) => void; onOpenCanvas: (id?: string) => void }) {
   const progress = useProgress();
@@ -22,7 +23,7 @@ export function ProjectHeading({ id, label, childCount, note, store, onOpenNote,
       {hasTasks && <TaskProgress className="library-progress" label={label} progress={level}/>}
       <span className="project-note-count">{childCountLabel(childCount)}</span>
     </button>
-    <button className="icon-button enter-project" title="캔버스에서 프로젝트 열기" aria-label={`${label} 캔버스 열기`} onClick={() => onOpenCanvas(id)}><Icon name="enter" size={17}/></button>
+    <button className="icon-button enter-project" title={t('library.openProjectCanvas')} aria-label={t('library.openCanvasOf', { label })} onClick={() => onOpenCanvas(id)}><Icon name="enter" size={17}/></button>
     <NoteMenu id={id} title={label} store={store}/>
   </div>;
 }

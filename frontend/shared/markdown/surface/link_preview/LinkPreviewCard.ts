@@ -1,4 +1,5 @@
 import { linkInfo, type LinkTarget } from './link_model';
+import { t } from '../../../i18n';
 
 export class LinkPreviewCard {
   readonly element = document.createElement('section');
@@ -10,9 +11,9 @@ export class LinkPreviewCard {
   private readonly title = document.createElement('strong');
   private readonly address = document.createElement('div');
   private readonly warning = document.createElement('p');
-  private readonly open = button('열기');
-  private readonly copy = button('주소 복사');
-  private readonly edit = button('주소 수정');
+  private readonly open = button(t('link.open'));
+  private readonly copy = button(t('link.copy'));
+  private readonly edit = button(t('link.edit'));
   private readonly input = document.createElement('input');
   private readonly actions = document.createElement('div');
   private readonly editActions = document.createElement('div');
@@ -34,22 +35,22 @@ export class LinkPreviewCard {
       if (!this.link) return;
       try {
         await navigator.clipboard.writeText(this.link.url);
-        this.copy.textContent = '복사됨';
+        this.copy.textContent = t('link.copied');
         this.copy.classList.add('confirmed');
-        window.setTimeout(() => { this.copy.textContent = '주소 복사'; this.copy.classList.remove('confirmed'); }, 1200);
+        window.setTimeout(() => { this.copy.textContent = t('link.copy'); this.copy.classList.remove('confirmed'); }, 1200);
       } catch { /* Clipboard access can be denied by browser policy. */ }
     });
     const form = document.createElement('form');
     this.input.className = 'link-preview-input';
-    this.input.setAttribute('aria-label', '링크 주소');
+    this.input.setAttribute('aria-label', t('link.address'));
     this.input.inputMode = 'url';
     this.input.spellcheck = false;
     this.input.required = true;
     this.input.pattern = String.raw`[^\s<>\(\)]+`;
-    const save = button('저장');
+    const save = button(t('common.save'));
     save.type = 'submit';
     save.classList.add('primary');
-    const cancel = button('취소');
+    const cancel = button(t('common.cancel'));
     cancel.addEventListener('click', () => this.onCancel());
     this.edit.addEventListener('click', () => {
       if (!this.link) return;
@@ -103,9 +104,9 @@ export class LinkPreviewCard {
     this.address.title = link.url;
     this.warning.textContent = info.warning;
     this.warning.hidden = !info.warning;
-    this.open.textContent = info.mail ? '메일 쓰기' : '열기';
+    this.open.textContent = info.mail ? t('link.mail') : t('link.open');
     this.edit.hidden = !editable;
-    this.copy.textContent = '주소 복사';
+    this.copy.textContent = t('link.copy');
     this.copy.classList.remove('confirmed');
   }
 }

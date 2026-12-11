@@ -1,5 +1,9 @@
 import '../frontend/styles.css';
 import type { Preview } from '@storybook/react-vite';
+import { setLocale } from '../frontend/shared/i18n';
+
+// 스토리와 상호작용 검사는 한국어 문구를 기준으로 쓴다. 브라우저 언어와 상관없이 한국어로 그린다(#35).
+setLocale('ko');
 
 const preview: Preview = {
   // 앞 스토리가 남긴 화면 기억(캔버스 위치 등)이 다음 스토리로 새지 않게 한다.

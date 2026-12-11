@@ -19,7 +19,7 @@ if (!selectedScenes.length) throw new Error(`Unknown scenario: ${requestedScenar
 
 const storybook = await serveStorybook({ build: process.argv.includes('--no-build') ? false : 'auto' });
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1440, height: 900 } });
 await page.goto(`${storybook.url}/iframe.html?id=${STORY}&viewMode=story`);
 await page.waitForFunction(() => document.querySelectorAll('[data-note-id]').length >= 200, null, { timeout: 60000 });
 await page.waitForTimeout(1000);

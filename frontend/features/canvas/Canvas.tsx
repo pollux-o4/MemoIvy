@@ -37,6 +37,7 @@ import { useCanvasSelection } from './interaction/state/useCanvasSelection';
 import { useCanvasCamera } from './interaction/camera/useCanvasCamera';
 import { useCanvasLayout } from './interaction/state/useCanvasLayout';
 import { useFanQuiet } from './interaction/state/useFanQuiet';
+import { t } from '../../shared/i18n';
 
 type BranchKind = 'child' | 'sibling';
 type BranchFrom = { seed: string; at?: CanvasPoint };
@@ -70,7 +71,7 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
 
   const { focus, outlineRows, indent, outdent, move, shift } = useBranchFocus({ allNotes: store.notes, scope: activeScope, noteById, selected, commit: (changes) => commands.commit(changes) });
   const linkStyle = readLinkStyle(store.snapshot?.preferences);
-  const title = scopedProject ? canvasTitle(scopedProject) : '메모 캔버스';
+  const title = scopedProject ? canvasTitle(scopedProject) : t('canvas.title');
   const selectedNotes = useMemo(() => {
     if (!selected.length) return [];
     const selectedSet = new Set(selected);
@@ -167,19 +168,19 @@ export function Canvas({ store, scope, onOpenNote, onBack, onHelp, onOpenSetting
   // biome-ignore lint/a11y/noStaticElementInteractions: 키 입력은 안쪽 컨트롤에서 올라온 것을 모아 처리한다.
   return <ProgressProvider notes={store.notes}><div className="canvas-screen" style={CARD_SIZE_VARS} onKeyDown={keyboard.onKeyDown} onKeyUp={keyboard.onKeyUp} onBlur={keyboard.onBlur} tabIndex={0}>
     <WindowHeader className="window-header canvas-header" title={title} bridge={store.bridge} onClose={onBack} actions={<>
-      <button type="button" className="icon-button" title="메모 목록" aria-label="메모 목록" onClick={onOpenLibrary}><Icon name="note"/></button>
+      <button type="button" className="icon-button" title={t('nav.library')} aria-label={t('nav.library')} onClick={onOpenLibrary}><Icon name="note"/></button>
       <SettingsButton onClick={onOpenSettings}/>
       <CreationMenu onCreate={createItem} projectAllowed={scopeState.depth < MAX_PROJECT_DEPTH}/>
     </>}/>
     {selected.length > 1 && <AlignmentBar count={selected.length} onAlign={commands.align} onDelete={() => setDeleteTarget(selected)} onGroup={groupSelected} onLift={scopedProject ? liftSelected : undefined}/>}
     {(scopeState.path.length > 0 || hasProjects) && <CanvasNavigator path={scopeState.path} shortcuts={scopeState.shortcuts} scopedProject={scopedProject} onNavigate={scopeState.navigate} onTogglePin={(project) => void store.updateNote(project, undefined, { pinned: !project.canvas.pinned })}/>}
-    <div ref={host} className={`canvas-board${mode === 'pan' ? ' panning' : ''}${pointer.connectPicking ? ' picking' : ''}`} role="application" aria-label="캔버스"
+    <div ref={host} className={`canvas-board${mode === 'pan' ? ' panning' : ''}${pointer.connectPicking ? ' picking' : ''}`} role="application" aria-label={t('nav.canvas')}
       {...pointer.board}
 >
       <CanvasWorld camera={camera} moving={motion.moving} notes={notes} allNotes={store.notes} scope={activeScope} positions={positions} selected={selected} focus={focus}
         quiet={fan.quiet} dropTarget={pointer.dropTarget} connect={connectView} guides={pointer.guides} linkStyle={linkStyle} sampleForLink={motion.sampleForLink} actions={cardActions}/>
       {cardMenu.menu && <CardMenu at={cardMenu.menu.at} notes={selectedNotes} actions={actions} onClose={cardMenu.close}/>}
-      {pointer.connectPicking && <p className="canvas-pick-hint" role="status">이을 메모를 누르세요 · 빈 곳은 새 가지 · Esc 취소</p>}
+      {pointer.connectPicking && <p className="canvas-pick-hint" role="status">{t('canvas.pickHint')}</p>}
       {selection.marquee && <SelectionBox a={selection.marquee.a} b={selection.marquee.b}/>}
       {!notes.length && <CanvasEmpty onCreate={() => void store.createNote({ parent: activeScope }).then((note) => note && selectAndReveal([note.id])).catch(() => undefined)}/>}
     </div>
