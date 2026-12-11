@@ -10,6 +10,15 @@ inputs:
 runs:
   using: composite
   steps:
+    # 새 Windows 러너 이미지(20261207~)는 Git의 unzip이 PATH에 없어 mise 압축을 풀지 못한다.
+    # Git 폴더를 통째로 넣으면 link·find 같은 Windows 도구를 가리므로 unzip만 이어 준다.
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $dir = Join-Path $env:RUNNER_TEMP 'unzip'
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        '@"C:\Program Files\Git\usr\bin\unzip.exe" %*' | Set-Content -Encoding ascii (Join-Path $dir 'unzip.cmd')
+        $dir | Add-Content $env:GITHUB_PATH
     - uses: jdx/mise-action@v4
       with:
         install_args: node rust
