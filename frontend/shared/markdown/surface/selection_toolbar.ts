@@ -5,6 +5,7 @@ import { FORMATS, type FormatId, formatTitle, SELECTION_FORMATS } from '../forma
 import { activeFormats, FORMAT_COMMANDS } from './format_registry';
 import { canFormatSelection } from './inline_toggle';
 import './selection_toolbar.css';
+import { t } from '../../i18n';
 
 type End = 'head' | 'anchor';
 
@@ -46,7 +47,7 @@ function createToolbar(view: EditorView): TooltipView {
   const dom = document.createElement('div');
   dom.className = 'md-selection-toolbar';
   dom.setAttribute('role', 'toolbar');
-  dom.setAttribute('aria-label', '글자 서식');
+  dom.setAttribute('aria-label', t('format.inlineToolbar'));
   const buttons = SELECTION_FORMATS.map((id: FormatId) => {
     const button = document.createElement('button');
     button.type = 'button';

@@ -3,8 +3,9 @@ import type { ChangeSet, ChangeSpec, EditorState, SelectionRange } from '@codemi
 import type { EditorView } from '@codemirror/view';
 import type { FormatCommand } from './format_command';
 import { ancestors, inCodeBlock, lineParts, perState, selectedLines, type SyntaxNode } from './syntax_query';
+import { t } from '../../i18n';
 
-const PLACEHOLDER = '텍스트';
+const PLACEHOLDER = t('format.placeholder');
 
 type Span = Readonly<{ from: number; to: number }>;
 type Enclosing = Readonly<{ open: Span; close: Span }>;

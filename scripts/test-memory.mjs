@@ -9,7 +9,7 @@ const LIMIT = 0.10;
 const storybook = await serveStorybook({ build: process.argv.includes('--no-build') ? false : 'auto' });
 const browser = await chromium.launch({ headless: true, args: ['--js-flags=--expose-gc'] });
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1440, height: 900 } });
   await page.goto(`${storybook.url}/iframe.html?id=${STORY}&viewMode=story`);
   await page.waitForFunction(() => document.querySelectorAll('[data-note-id]').length >= 200, null, { timeout: 60000 });
   const baseline = await page.evaluate(async () => {

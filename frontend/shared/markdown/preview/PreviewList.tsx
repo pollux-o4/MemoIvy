@@ -2,6 +2,7 @@ import type { CSSProperties, Ref, SyntheticEvent } from 'react';
 import type { PreviewItem } from './model';
 
 import './preview_list.css';
+import { t } from '../../i18n';
 
 type Rows = readonly PreviewItem[];
 const stop = (event: SyntheticEvent) => event.stopPropagation();
@@ -23,7 +24,7 @@ export function PreviewList({ rows, className, id, ref, onToggleTask, visibleRow
 
 function TaskCheck({ row, sourceLine, onToggle }: { row: Extract<PreviewItem, { kind: 'task' }>; sourceLine: number; onToggle: (line: number) => void }) {
   return <button type="button" role="checkbox" className={`md-checkbox preview-check${row.task === 'x' ? ' is-checked' : row.task === '/' ? ' is-doing' : ''}`}
-    aria-checked={row.task === '/' ? 'mixed' : row.task === 'x'} aria-label={row.text || '할 일'}
+    aria-checked={row.task === '/' ? 'mixed' : row.task === 'x'} aria-label={row.text || t('task.todo')}
     onPointerDown={stop} onDoubleClick={stop} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') stop(event); }}
     onClick={(event) => { event.stopPropagation(); onToggle(sourceLine); }}/>;
 }

@@ -197,6 +197,26 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     await quit(reopened.app);
   });
 
+  test('UI-003 · 운영체제 언어를 따르고, 설정에서 고른 언어가 열린 창과 다음 실행에 적용된다', async () => {
+    const english = ['--ozone-platform=x11', '--lang=en-US'];
+    const { app, library } = await launch(undefined, { args: english });
+    expect(await library.evaluate(() => document.documentElement.lang)).toBe('en');
+    await library.getByRole('button', { name: 'Open canvas' }).first().waitFor();
+    await library.getByRole('button', { name: 'Settings', exact: true }).click();
+    const settings = await windowWith(app, '.settings-screen');
+    await settings.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: '한국어' }).click();
+    // 고르면 열린 창이 모두 다시 그려진다.
+    await expect.poll(() => library.evaluate(() => document.documentElement.lang)).toBe('ko');
+    await library.getByRole('button', { name: '캔버스 열기' }).first().waitFor();
+    await expect.poll(() => settings.evaluate(() => document.documentElement.lang)).toBe('ko');
+    await quit(app);
+
+    // 고른 언어는 운영체제 언어보다 우선해 다음 실행에도 남는다. 데이터 폴더가 같아야 하므로 기본 폴더를 다시 쓴다.
+    const reopened = await launch(undefined, { args: english });
+    expect(await reopened.library.evaluate(() => document.documentElement.lang)).toBe('ko');
+    await quit(reopened.app);
+  });
+
   test('NOTE-001 · 마지막 메모·캔버스 창을 닫을 때만 메모 목록으로 돌아간다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-close-canvas-'));
     const { app, library } = await launch(dir);

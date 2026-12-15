@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { useRovingFocus } from './useRovingFocus';
+import { t } from './i18n';
 
 /**
  * 공통 확인 대화상자: 폭 340, 왼쪽 정렬 질문·대상·설명, 같은 폭의 [취소][확정],
@@ -38,7 +39,7 @@ export function ConfirmDialog({ question, subject, detail, acceptLabel, onCancel
       {subject && <p className="confirm-subject">{subject}</p>}
       <p id={detailId} className="confirm-detail">{detail}</p>
       <div className="confirm-actions">
-        <button ref={cancel} type="button" className="confirm-cancel" onClick={onCancel}>취소</button>
+        <button ref={cancel} type="button" className="confirm-cancel" onClick={onCancel}>{t('common.cancel')}</button>
         <button type="button" className="confirm-accept" onClick={onAccept}>{acceptLabel}</button>
       </div>
     </section>

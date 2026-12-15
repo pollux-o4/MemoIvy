@@ -1,4 +1,5 @@
 import type { Note } from './engine_contract';
+import { t } from './i18n';
 
 /** 부모 → 바로 아래 메모. 진행·개수·부채가 모두 이 한 단계 기준을 쓴다. */
 export type ChildIndex = (parentId: string) => readonly Note[];
@@ -18,5 +19,5 @@ export function createChildIndex(notes: readonly Note[]): ChildIndex {
 
 /** 하위 메모 개수 문구의 단일 출처. */
 export function childCountLabel(count: number): string {
-  return `메모 ${count}개`;
+  return t('count.notes', { count });
 }

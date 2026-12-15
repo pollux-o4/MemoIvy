@@ -12,6 +12,7 @@ import { TaskCountLabel, TaskProgress } from '../../shared/TaskProgress';
 import { markdownPreview } from '../../shared/markdown/preview/model';
 import { PreviewList } from '../../shared/markdown/preview/PreviewList';
 import { savePreviewTask } from '../../shared/markdown/preview/savePreviewTask';
+import { t } from '../../shared/i18n';
 
 export function NoteCard({ note, path, store, onOpenCanvas, nested = false, onOpen }: { note: Note; path: string[]; store: MemoStore; onOpenCanvas?: (id?: string) => void; nested?: boolean; onOpen: () => void }) {
   const progress = useProgress();
@@ -39,7 +40,7 @@ export function NoteCard({ note, path, store, onOpenCanvas, nested = false, onOp
         <PreviewList ref={preview.ref} className={`preview ${preview.className}`} id={id} rows={rows}
           visibleRows={preview.expanded ? rows.length : collapsedRows} onToggleTask={(line) => savePreviewTask(store, note, line)}/>
       </PreviewFrame>}
-      {!note.canvas.project && !note.text.trim() && <span className="preview">열어서 내용을 적어 보세요</span>}
-    </div>{note.canvas.project && onOpenCanvas && <button className="icon-button enter-project" title="캔버스에서 프로젝트 열기" aria-label={`${label} 캔버스 열기`} onClick={() => onOpenCanvas(note.id)}><Icon name="enter" size={17}/></button>}<NoteMenu id={note.id} title={label} store={store}/></div>
+      {!note.canvas.project && !note.text.trim() && <span className="preview">{t('library.emptyNote')}</span>}
+    </div>{note.canvas.project && onOpenCanvas && <button className="icon-button enter-project" title={t('library.openProjectCanvas')} aria-label={t('library.openCanvasOf', { label })} onClick={() => onOpenCanvas(note.id)}><Icon name="enter" size={17}/></button>}<NoteMenu id={note.id} title={label} store={store}/></div>
   </article>;
 }
