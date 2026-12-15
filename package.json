@@ -43,7 +43,7 @@
     "knip": "6.55.0",
     "listenee-ltm": "0.1.0",
     "playwright": "1.66.0",
-    "storybook": "10.6.7",
+    "storybook": "11.0.5",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"
