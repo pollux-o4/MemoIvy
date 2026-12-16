@@ -4,6 +4,8 @@
 
 <p align="center"><sub>무료 · 오픈소스(MIT) · Windows · Linux</sub></p>
 
+<p align="center"><sub>한국어 · <a href="README.en.md">English</a></sub></p>
+
 <p align="center">
 <a href="https://apps.microsoft.com/detail/9P4QJZCXFDJV"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/ms-store-dark.svg"><img src=".github/readme/ms-store-light.svg" alt="Windows용 MemoIvy 받기 (Microsoft Store)" height="48"></picture></a>&nbsp;
 <a href="https://snapcraft.io/memoivy"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/readme/snap-store-dark.svg"><img src=".github/readme/snap-store-light.svg" alt="Linux용 MemoIvy 받기 (Snap Store)" height="48"></picture></a>&nbsp;

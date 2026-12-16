@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Progress } from './progress';
 import { useCompletionMoment } from './useCompletionMoment';
 import './task_progress.css';
+import { t } from './i18n';
 
 /**
  * 진행 막대. 목록형·캔버스가 함께 쓰고 겉모양은 className이 정한다.
@@ -10,7 +11,7 @@ import './task_progress.css';
  */
 export function TaskProgress({ label, progress, className }: { label: string; progress: Progress; className: string }) {
   const moment = useCompletionMoment(progress);
-  return <span className={`task-progress ${className}`} data-moment={moment || undefined} role="progressbar" aria-label={`${label} 진행률`} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
+  return <span className={`task-progress ${className}`} data-moment={moment || undefined} role="progressbar" aria-label={t('progress.aria', { label })} aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
     <i style={{ transform: `scaleX(${progress.total ? progress.done / progress.total : 0})` }}/>
   </span>;
 }

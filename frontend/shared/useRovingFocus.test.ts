@@ -9,7 +9,7 @@ beforeAll(async () => {
   server = await createServer({ server: { port: 0, strictPort: false }, cacheDir: '/tmp/memoivy-m2-vite' });
   await server.listen();
   browser = await chromium.launch({ headless: true });
-  page = await browser.newPage();
+  page = await browser.newPage({ locale: 'ko-KR' });
 });
 afterAll(async () => { await browser?.close(); await server?.close(); });
 beforeEach(async () => {

@@ -1,10 +1,11 @@
 import type { HelpTopic } from '../../shared/helpTopic';
 import { CANVAS_ESSENTIALS, CANVAS_SHORTCUTS, type Essential, NOTE_ESSENTIALS, NOTE_SHORTCUTS, type ShortcutRow, type ShortcutSection } from '../../shared/shortcuts';
+import { t } from '../../shared/i18n';
 
 type Topic = { label: string; essentials: readonly Essential[]; sections: readonly ShortcutSection[] };
 export const TOPICS: Record<HelpTopic, Topic> = {
-  note: { label: '메모', essentials: NOTE_ESSENTIALS, sections: NOTE_SHORTCUTS },
-  canvas: { label: '캔버스', essentials: CANVAS_ESSENTIALS, sections: CANVAS_SHORTCUTS },
+  note: { label: t('kind.note'), essentials: NOTE_ESSENTIALS, sections: NOTE_SHORTCUTS },
+  canvas: { label: t('nav.canvas'), essentials: CANVAS_ESSENTIALS, sections: CANVAS_SHORTCUTS },
 };
 export const TOPIC_OPTIONS = (Object.keys(TOPICS) as HelpTopic[]).map((value) => ({ value, label: TOPICS[value].label }));
 
@@ -19,7 +20,7 @@ const entries = TOPIC_OPTIONS.flatMap(({ value: topic, label }) => {
   for (const [meaning, keys] of essentials) {
     const existing = rows.get(meaning);
     rows.set(meaning, {
-      section: existing?.section ?? '기본',
+      section: existing?.section ?? t('help.basics'),
       row: [meaning, existing?.row[1] ?? '', [...new Set([...keys, ...(existing?.row[2] ?? [])])]],
     });
   }

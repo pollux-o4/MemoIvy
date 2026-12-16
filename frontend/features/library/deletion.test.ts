@@ -16,7 +16,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); await server?.close(); });
 
 test('library deletion confirmation is visible and sends deletion only after acceptance', async () => {
-  const page = await browser.newPage({ viewport: { width: 440, height: 740 } });
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 440, height: 740 } });
   try {
     await page.goto(url);
     await page.locator('.note-more').first().click();
@@ -36,7 +36,7 @@ test('library deletion confirmation is visible and sends deletion only after acc
 
 
 test('failed library deletion keeps the card and displays the engine error', async () => {
-  const page = await browser.newPage({ viewport: { width: 440, height: 740 } });
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 440, height: 740 } });
   try {
     await page.addInitScript(() => {
       const snapshot = { revision: 1, savedRevision: 1, assets: [], preferences: {}, notes: [{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', text: '삭제 실패 보존', color: 'yellow', modified: 1, canvas: { position: null, next: [], done: false } }] };

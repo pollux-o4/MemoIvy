@@ -30,7 +30,7 @@ jobs:
       group: snap-store-candidate
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - id: snap
         uses: ./.github/actions/release-asset
         with:

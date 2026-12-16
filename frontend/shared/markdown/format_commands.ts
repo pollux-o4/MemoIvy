@@ -1,4 +1,5 @@
 import type { IconName } from '../Icon';
+import { t } from '../i18n';
 
 type FormatSpec = Readonly<{
   label: string;
@@ -14,16 +15,16 @@ type FormatSpec = Readonly<{
  * 선언 순서가 도움말 표의 순서다. 편집기 의존이 없는 순수 데이터라 도움말 창도 가볍게 가져다 쓴다.
  */
 export const FORMATS = {
-  heading1: { label: '제목', syntax: '# 제목', key: 'Ctrl+1', icon: 'heading1' },
-  heading2: { label: '소제목', syntax: '## 소제목', key: 'Ctrl+2', icon: 'heading2' },
-  bold: { label: '굵게', syntax: '**글자**', key: 'Ctrl+B', icon: 'bold' },
-  italic: { label: '기울임', syntax: '*글자*', key: 'Ctrl+I', icon: 'italic' },
-  underline: { label: '밑줄', syntax: '<u>글자</u>', key: 'Ctrl+U', icon: 'underline' },
-  strike: { label: '취소선', syntax: '~~글자~~', key: 'Ctrl+Shift+X', icon: 'strike' },
-  link: { label: '링크', syntax: '[이름](주소)', key: 'Ctrl+K', icon: 'link' },
-  numbered: { label: '번호 목록', syntax: '1. 항목', key: 'Ctrl+Shift+7', icon: 'numbered' },
-  bullet: { label: '글머리표', syntax: '- 항목', key: 'Ctrl+Shift+8', icon: 'bullet' },
-  checklist: { label: '체크 목록', syntax: '- [ ] 할 일', key: 'Ctrl+Shift+9', icon: 'checklist' },
+  heading1: { label: t('format.heading1'), syntax: t('format.heading1.syntax'), key: 'Ctrl+1', icon: 'heading1' },
+  heading2: { label: t('format.heading2'), syntax: t('format.heading2.syntax'), key: 'Ctrl+2', icon: 'heading2' },
+  bold: { label: t('format.bold'), syntax: t('format.bold.syntax'), key: 'Ctrl+B', icon: 'bold' },
+  italic: { label: t('format.italic'), syntax: t('format.italic.syntax'), key: 'Ctrl+I', icon: 'italic' },
+  underline: { label: t('format.underline'), syntax: t('format.underline.syntax'), key: 'Ctrl+U', icon: 'underline' },
+  strike: { label: t('format.strike'), syntax: t('format.strike.syntax'), key: 'Ctrl+Shift+X', icon: 'strike' },
+  link: { label: t('format.link'), syntax: t('format.link.syntax'), key: 'Ctrl+K', icon: 'link' },
+  numbered: { label: t('format.numbered'), syntax: t('format.numbered.syntax'), key: 'Ctrl+Shift+7', icon: 'numbered' },
+  bullet: { label: t('format.bullet'), syntax: t('format.bullet.syntax'), key: 'Ctrl+Shift+8', icon: 'bullet' },
+  checklist: { label: t('format.checklist'), syntax: t('format.checklist.syntax'), key: 'Ctrl+Shift+9', icon: 'checklist' },
 } as const satisfies Record<string, FormatSpec>;
 
 export type FormatId = keyof typeof FORMATS;

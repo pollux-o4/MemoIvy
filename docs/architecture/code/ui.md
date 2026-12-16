@@ -6,6 +6,7 @@
 | 창 상태 구독·제목 줄 | `useWindowState`, `WindowHeader` (UI-001) |
 | 버튼에 붙는 메뉴 | `AnchoredMenu` → `useMenu`, `menu.css` (UI-001) |
 | 공통 펼침 제어 | `useCollapsible`, `Disclosure` (UI-001) |
+| 화면 문구·언어 | `t`, `frontend/shared/i18n`의 `ko.ts`·`en.ts` (UI-003) |
 | 본문 편집·미리보기 | `Editor`, `MarkdownSurface` |
 | 캔버스 | 웹 캔버스 코드 탐색 |
 

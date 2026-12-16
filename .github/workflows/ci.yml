@@ -30,7 +30,7 @@ jobs:
       scope: ${{ steps.plan.outputs.scope }}
       suites: ${{ steps.plan.outputs.suites }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: plan
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
@@ -72,7 +72,7 @@ jobs:
       SCOPE: ${{ needs.plan.outputs.scope }}
     steps:
       - if: env.SCOPE != 'none'
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
       - if: env.SCOPE != 'none'
         uses: ./.github/actions/setup
       - if: env.SCOPE != 'none' && runner.os == 'Linux'
@@ -88,7 +88,7 @@ jobs:
           SUITES: ${{ needs.plan.outputs.suites }}
           E2E_EVIDENCE_DIR: ${{ runner.temp }}/e2e-evidence
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-evidence-${{ matrix.os }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/e2e-evidence
@@ -101,7 +101,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: node scripts/release-plan.mjs
@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: jdx/mise-action@v4

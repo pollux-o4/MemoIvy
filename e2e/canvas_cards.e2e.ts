@@ -148,7 +148,7 @@ describe('캔버스 카드·연결', () => {
   test('CANVAS-005 · 캔버스 손잡이 누르기: 고르기 상태에서 카드를 누르면 연결만 는다', async () => {
     const browser = await chromium.launch();
     try {
-      const canvas = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+      const canvas = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1400, height: 900 } });
       await canvas.goto(`${rendererUrl}/?window=canvas`);
       await canvas.locator('.canvas-link').first().waitFor();
       const links = () => canvas.locator('.canvas-link').count();

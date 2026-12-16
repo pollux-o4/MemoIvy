@@ -6,16 +6,17 @@ import type { HelpTopic } from '../../shared/helpTopic';
 import type { ShortcutSection } from '../../shared/shortcuts';
 import { HelpDemo } from './HelpDemo';
 import { TOPICS } from './helpSearch';
+import { t } from '../../shared/i18n';
 
 export function HelpTopicContent({ topic, searching, demoReady, onDemoMove }: {
   topic: HelpTopic; searching: boolean; demoReady: boolean; onDemoMove: () => void;
 }) {
   const { essentials, sections } = TOPICS[topic];
   return <div className="help-topic-content help-appear" hidden={searching}>
-    <section className={`help-basics${demoReady ? ' is-demo-ready' : ''}`} aria-label="기본">
+    <section className={`help-basics${demoReady ? ' is-demo-ready' : ''}`} aria-label={t('help.basics')}>
       <div className="help-basics-heading">
-        <h2 className="help-section">기본</h2>
-        {essentials.some(([, , demo]) => demo) && <span className="help-demo-hint">마우스를 올리면 재생</span>}
+        <h2 className="help-section">{t('help.basics')}</h2>
+        {essentials.some(([, , demo]) => demo) && <span className="help-demo-hint">{t('help.demoHint')}</span>}
       </div>
       <ul>{essentials.map(([meaning, keys, demo]) => <li key={meaning} className="help-basic" onMouseMove={demo ? onDemoMove : undefined}>
         {demo && <><HelpDemo kind={demo}/><span className="help-demo-play" aria-hidden="true">▶</span></>}
@@ -23,8 +24,8 @@ export function HelpTopicContent({ topic, searching, demoReady, onDemoMove }: {
         <ShortcutKeys keys={keys}/>
       </li>)}</ul>
     </section>
-    <section className="help-all" aria-label="전체 단축키">
-      <h2 className="help-section">전체 단축키</h2>
+    <section className="help-all" aria-label={t('help.all')}>
+      <h2 className="help-section">{t('help.all')}</h2>
       {sections.map((section) => <Group key={section[0]} section={section}/>)}
     </section>
   </div>;

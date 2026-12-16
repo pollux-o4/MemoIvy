@@ -69,7 +69,9 @@ function exitOf(app: ElectronApplication): Promise<void> {
 }
 
 export async function launch(dir = dataDir, { args = ['--ozone-platform=x11'], env = {} }: { args?: string[]; env?: Record<string, string> } = {}): Promise<{ app: ElectronApplication; library: Page }> {
-  const app = await electron.launch({ args: [...args, '.'], cwd: root, env: { ...headlessEnv, ...env, MEMOIVY_DATA_DIR: dir, XDG_DATA_HOME: dir, SNAP_USER_DATA: '', MEMOIVY_RENDERER_URL: rendererUrl } as Record<string, string> });
+  // 테스트는 문구를 한국어로 확인하므로 화면 언어를 한국어로 고정한다(#35). --lang을 직접 넘기면 그 언어로 띄운다.
+  const lang = args.some((arg) => arg.startsWith('--lang=')) ? [] : ['--lang=ko'];
+  const app = await electron.launch({ args: [...lang, ...args, '.'], cwd: root, env: { ...headlessEnv, ...env, MEMOIVY_DATA_DIR: dir, XDG_DATA_HOME: dir, SNAP_USER_DATA: '', MEMOIVY_RENDERER_URL: rendererUrl } as Record<string, string> });
   captureOutput(app);
   running.add(app);
   void exitOf(app).then(() => running.delete(app));

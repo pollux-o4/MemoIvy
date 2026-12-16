@@ -3,6 +3,7 @@ import type { DesktopBridge, EngineEvent, EngineResult, Note, Snapshot } from '.
 import { createMockBridge } from './mock_bridge';
 import { withEngineErrors } from './desktop_errors';
 import { userMessage, writeTextRebasing } from './text_write';
+import { t } from './i18n';
 
 type RequestQueue = { bridge: DesktopBridge; pending: Promise<unknown>; writes: number };
 const WRITE_OPS = new Set(['create', 'update', 'delete', 'canvas', 'restore', 'importAsset', 'deleteAsset', 'preference']);
@@ -48,7 +49,7 @@ export function useMemoivy(injectedBridge?: DesktopBridge) {
       const current = snapshotRef.current;
       try {
         if (queue.current !== activeQueue) {
-          if (write) throw new Error('메모 저장 중 창이 바뀌어 대기 중인 쓰기를 취소했어요.');
+          if (write) throw new Error(t('save.windowChanged'));
           return {};
         }
         const params = prepare(current);
@@ -79,9 +80,9 @@ export function useMemoivy(injectedBridge?: DesktopBridge) {
   const request = useCallback((op: string, params: Record<string, unknown> = {}) => enqueue(op, () => params), [enqueue]);
   const editNoteText = useCallback((id: string, apply: (currentText: string) => string | undefined) => enqueue('update', (current) => {
     const note = current?.notes.find((item) => item.id === id);
-    if (!note) throw new Error('메모를 찾을 수 없어요.');
+    if (!note) throw new Error(t('note.notFound'));
     const text = apply(note.text);
-    if (text === undefined) throw new Error('메모가 바뀌었어요. 확인하고 다시 체크해 주세요.');
+    if (text === undefined) throw new Error(t('task.changed'));
     return text === note.text ? undefined : { id, text };
   }), [enqueue]);
 

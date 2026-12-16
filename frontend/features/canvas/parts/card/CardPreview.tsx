@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { PreviewFrame, usePreviewDisclosure } from '../../../../shared/markdown/preview/PreviewFrame';
 import type { PreviewItem } from '../../../../shared/markdown/preview/model';
 import { PreviewList } from '../../../../shared/markdown/preview/PreviewList';
+import { t } from '../../../../shared/i18n';
 
 type Rows = readonly PreviewItem[];
 
@@ -18,7 +19,7 @@ export function CardPreview({ id, label, rows, empty, onGrow, onToggleTask }: { 
   // 카드는 목록과 같은 곡선으로 늘어난 높이만큼 자라고 줄어든다(canvas.css `--preview-extra`).
   const grow = expanded ? preview.extra : 0;
   useEffect(() => onGrow(grow), [grow, onGrow]);
-  if (!rows.length) return empty ? <p>내용을 적어 보세요.</p> : null;
+  if (!rows.length) return empty ? <p>{t('card.emptyPreview')}</p> : null;
   return <PreviewFrame label={label} targetId={id} preview={preview}>
     <PreviewList ref={preview.ref} id={id} className={`canvas-checklist-preview ${preview.className}`} rows={rows} visibleRows={expanded ? rows.length : COLLAPSED_ROWS} onToggleTask={onToggleTask}/>
   </PreviewFrame>;
