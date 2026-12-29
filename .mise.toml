@@ -90,6 +90,11 @@ depends = ["setup:browsers"]
 description = "큰 캔버스 화면 전환·드래그 50회 후 GC 힙 회복 검사 (헤드리스)"
 run = "node scripts/budget.mjs test:memory -- npm run test:memory"
 
+[tasks."test:startup"]
+description = "배포본 콜드·웜 시작 및 메모리 회수 뒤 복귀 시간 검사 (가상 X 화면)"
+env = { MEMOIVY_HEADLESS = "1" }
+run = "node scripts/budget.mjs test:startup -- env -u WAYLAND_DISPLAY xvfb-run -a npm run test:startup --"
+
 [tasks."test:e2e"]
 depends = ["setup:browsers"]
 description = "Electron 정합 작동: 합성 데이터로 작성·동기화·재시작 복원 (가상 X 화면, 사용자 화면에 창을 띄우지 않음)"
