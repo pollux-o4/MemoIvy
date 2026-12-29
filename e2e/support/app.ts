@@ -68,7 +68,22 @@ function exitOf(app: ElectronApplication): Promise<void> {
   return new Promise((resolve) => child.once('exit', () => resolve()));
 }
 
-export async function launch(dir = dataDir, { args = ['--ozone-platform=x11'], env = {} }: { args?: string[]; env?: Record<string, string> } = {}): Promise<{ app: ElectronApplication; library: Page }> {
+/**
+ * 화면 움직임. 기본은 앱의 모션 줄이기 경로(CANVAS-002)로 끝 상태를 바로 보여 애니메이션 시간을 기다리지 않는다.
+ * 움직임 자체를 보는 테스트는 motion: 'full'로 띄운다. CI Windows는 E2E_MOTION=full로 같은 테스트를 전체 모션에서 돌린다(OPS-003).
+ */
+type Motion = 'reduce' | 'full';
+const DEFAULT_MOTION: Motion = process.env.E2E_MOTION === 'full' ? 'full' : 'reduce';
+/** 창마다 모션 설정이 적용됐는지. Playwright가 창을 '모션 있음'으로 덮어써 Chromium 실행 옵션은 듣지 않는다. */
+const motionApplied = new WeakMap<Page, Promise<void>>();
+function applyMotion(page: Page, motion: Motion): Promise<void> {
+  // 열리자마자 닫히는 창은 설정할 것이 없다.
+  const applied = motionApplied.get(page) ?? (motion === 'reduce' ? page.emulateMedia({ reducedMotion: 'reduce' }).catch(() => undefined) : Promise.resolve());
+  motionApplied.set(page, applied);
+  return applied;
+}
+
+export async function launch(dir = dataDir, { args = ['--ozone-platform=x11'], env = {}, motion = DEFAULT_MOTION }: { args?: string[]; env?: Record<string, string>; motion?: Motion } = {}): Promise<{ app: ElectronApplication; library: Page }> {
   // 테스트는 문구를 한국어로 확인하므로 화면 언어를 한국어로 고정한다(#35). --lang을 직접 넘기면 그 언어로 띄운다.
   const lang = args.some((arg) => arg.startsWith('--lang=')) ? [] : ['--lang=ko'];
   const app = await electron.launch({ args: [...lang, ...args, '.'], cwd: root, env: { ...headlessEnv, ...env, MEMOIVY_DATA_DIR: dir, XDG_DATA_HOME: dir, SNAP_USER_DATA: '', MEMOIVY_RENDERER_URL: rendererUrl } as Record<string, string> });
@@ -76,8 +91,10 @@ export async function launch(dir = dataDir, { args = ['--ozone-platform=x11'], e
   running.add(app);
   void exitOf(app).then(() => running.delete(app));
   app.context().setDefaultTimeout(ACTION_TIMEOUT_MS);
+  app.context().on('page', (page) => void applyMotion(page, motion));
   await evidence.record(app);
   const library = await app.firstWindow();
+  await applyMotion(library, motion);
   await library.waitForSelector('.library-screen');
   return { app, library };
 }
@@ -93,7 +110,7 @@ export async function quit(app: ElectronApplication) {
 export async function windowWith(app: ElectronApplication, selector: string): Promise<Page> {
   for (const end = Date.now() + 10_000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
     // 목록↔캔버스 전환은 원래 창을 닫으므로 닫히는 중인 페이지는 건너뛴다.
-    for (const page of app.windows()) if (!page.isClosed() && await page.$(selector).catch(() => null)) return page;
+    for (const page of app.windows()) if (!page.isClosed() && await page.$(selector).catch(() => null)) { await motionApplied.get(page); return page; }
   }
   throw new Error(`no window with ${selector}`);
 }
