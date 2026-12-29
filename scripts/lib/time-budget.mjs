@@ -1,17 +1,31 @@
 // 검사 실행 시간 예산(SSoT): 경고 시점과 강제 종료 시점. 넘기면 멈춤·대기 누락·느려짐으로 보고 원인을 고친다.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export const WARN_MS = 2 * 60_000;
 export const LIMIT_MS = 5 * 60_000;
 const windows = process.platform === 'win32';
+/** 중단된 앱이 끝나며 폴더를 되살리는지 지켜볼 횟수와 간격. */
+const SWEEPS = 4;
+const SWEEP_MS = 200;
 
 /** 자식이 띄운 브라우저·서버까지 함께 신호를 보낸다. */
 function signalTree(child, signal) {
   if (windows) { spawn('taskkill', ['/pid', String(child.pid), '/t', '/f']); return; }
   try { process.kill(-child.pid, signal); } catch { /* 이미 끝남 */ }
+}
+
+/** 실행 폴더를 지운다. 중단된 실행은 끝나는 중인 앱이 폴더를 다시 만들 수 있어 잠시 지켜본다. 못 지워도 검사 결과는 바꾸지 않는다. */
+async function removeTemp(temp, aborted) {
+  try {
+    for (let left = aborted ? SWEEPS : 1; left > 0; left--) {
+      if (existsSync(temp)) rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      if (left > 1) await sleep(SWEEP_MS);
+    }
+  } catch (error) { console.warn(`임시 폴더를 지우지 못했습니다: ${error.message}`); }
 }
 
 /**
@@ -40,14 +54,12 @@ export function runWithBudget(command, args, { label = command, warnMs = WARN_MS
     const cleanup = () => {
       clearTimeout(warn); clearTimeout(limit);
       for (const signal of signals) process.off(signal, forward);
-      if (!temp) return;
-      // 끝나는 중인 손자 프로세스가 아직 쓰고 있을 수 있다. 못 지워도 검사 결과는 바꾸지 않는다.
-      try { rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (error) { console.warn(`임시 폴더를 지우지 못했습니다: ${error.message}`); }
     };
-    child.on('error', (error) => { cleanup(); console.error(error.message); done(127); });
-    child.on('exit', (code, signal) => {
+    child.on('error', async (error) => { cleanup(); if (temp) await removeTemp(temp, false); console.error(error.message); done(127); });
+    child.on('exit', async (code, signal) => {
       cleanup();
       console.log(`${label}: ${seconds()}초`);
+      if (temp) await removeTemp(temp, code !== 0);
       done(timedOut ? 124 : code ?? (signal ? 1 : 0));
     });
   });
