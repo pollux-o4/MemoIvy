@@ -14,7 +14,7 @@ describe('OPS-003 · 클라우드 e2e 결과 모음', () => {
     ['모든 작업 통과', 'success', 'success', some, true],
     ['돌릴 것이 없음', 'success', 'skipped', '[]', true],
     ['작업 실패', 'success', 'failure', some, false],
-    ['엔진 준비가 실패해 건너뜀', 'success', 'skipped', some, false],
+    ['돌릴 것이 있는데 건너뜀', 'success', 'skipped', some, false],
     ['검사 범위를 정하지 못함', 'failure', 'skipped', '', false],
   ])('Given %s / Then 필수 체크 통과 = %5$s', (_, plan, run, jobs, expected) => {
     expect(passes(plan, run, jobs)).toBe(expected);

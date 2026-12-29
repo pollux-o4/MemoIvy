@@ -108,11 +108,12 @@ jobs:
           name: engine-${{ matrix.os }}
           path: ${{ matrix.file }}
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7 # 실패한 작업만 다시 실행할 때도 쓴다.
           compression-level: 1
 
+  # engine을 needs로 기다리지 않는다. 준비와 엔진 빌드를 겹쳐, 엔진이 바뀐 날에도 전체 시간이 늘지 않게 한다.
   e2e-run:
-    needs: [plan, engine]
+    needs: plan
     if: needs.plan.outputs.jobs != '[]'
     name: e2e ${{ matrix.name }} (${{ matrix.os }})
     strategy:
@@ -121,6 +122,9 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # 같은 실행의 엔진 산출물
     env:
       E2E_ENGINE: prebuilt
       # 애니메이션이 도는 경로는 Windows에서, 모션 줄이기 경로는 로컬 관문과 같이 Linux에서 확인한다(ADR-0017).
@@ -131,11 +135,14 @@ jobs:
         with:
           rust: 'false'
           packages: e2e
-          browsers: 'false' # test:e2e가 스스로 준비한다.
-      - uses: actions/download-artifact@v8
-        with:
-          name: engine-${{ matrix.os }}
-          path: engine/target/debug
+          browsers: 'false'
+      - run: mise run 'setup:*'
+      - name: 엔진 받기
+        shell: bash
+        timeout-minutes: 4 # 엔진 준비가 실패하면 여기서 끝난다.
+        run: until gh run download "$GITHUB_RUN_ID" --name "engine-${{ matrix.os }}" --dir engine/target/debug 2>/dev/null; do sleep 2; done
+        env:
+          GH_TOKEN: ${{ github.token }}
       - if: runner.os == 'Linux'
         run: |
           chmod +x engine/target/debug/memoivy-engine # 산출물은 실행 권한을 보존하지 않는다.
@@ -157,7 +164,7 @@ jobs:
 
   # 필수 체크 이름(ADR-0015)으로 결과를 모은다. 돌릴 것이 없어도 보고해야 병합이 막히지 않고, 앞 작업이 실패해도 돌아야 건너뜀이 통과로 보이지 않는다.
   e2e:
-    needs: [plan, engine, e2e-run]
+    needs: [plan, e2e-run]
     if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     name: Electron e2e (${{ matrix.os }})
     strategy:
