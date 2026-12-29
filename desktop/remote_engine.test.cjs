@@ -8,7 +8,9 @@ const channel = (result) => ({ request: async () => result });
 
 // 계약: 캐시 스냅숏의 리비전은 줄어들지 않는다(늦게 온 응답·이벤트가 최신을 덮지 않는다).
 test('스냅숏 캐시는 리비전 단조성을 지킨다', async () => {
-  const engine = createRemoteEngine(channel({ revision: 1 }));
+  const engine = createRemoteEngine(channel({ snapshot: { revision: 1 } }));
+  await engine.request('snapshot', {});
+  assert.deepEqual(engine.snapshot(), { revision: 1 });
   engine.observe({ event: 'snapshot', snapshot: { revision: 3 } });
   await engine.request('snapshot', {});
   assert.equal(engine.snapshot().revision, 3);
