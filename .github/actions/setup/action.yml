@@ -8,7 +8,7 @@ inputs:
     description: Rust 도구와 빌드 캐시 준비 여부. 캐시가 있어도 도구 확인에 10초 이상 든다
     default: 'true'
   packages:
-    description: 설치할 npm 패키지. all(전부), e2e(e2e 실행용만), none
+    description: 설치할 npm 패키지. all(전부), e2e(e2e 실행용만), none(Node도 준비하지 않음)
     default: all
   browsers:
     description: 단위·e2e 테스트가 쓰는 Playwright Chromium 헤드리스 셸 설치 여부
@@ -32,7 +32,7 @@ runs:
       with:
         # 버전을 정하지 않으면 mise가 새로 나올 때마다(거의 매일) 캐시를 버리고 다시 받는다.
         version: 2026.12.21
-        install_args: node ${{ inputs.rust == 'true' && 'rust' || '' }}
+        install_args: ${{ inputs.packages != 'none' && 'node' || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }}
     - if: inputs.rust == 'true'
       uses: Swatinem/rust-cache@v2
       with:

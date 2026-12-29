@@ -45,10 +45,10 @@ describe('OPS-003 · 클라우드 e2e 작업 나누기', () => {
   const all = { scope: 'all', suites: [], reason: '', linux: true } as const;
   const on = (os: string, jobs: ReturnType<typeof cloudJobs>) => jobs.filter((job) => job.os.startsWith(os)).map((job) => job.suites);
 
-  it('Given 전체 검사 / Then Windows는 파일마다 한 작업, Linux는 한 작업이 모두 맡는다', () => {
+  it('Given 전체 검사 / Then 두 운영체제 모두 모든 파일을 한 번씩 맡고 Windows는 파일마다 작업을 나눈다', () => {
     const jobs = cloudJobs(all, suites);
     expect(on('windows', jobs)).toEqual(suites);
-    expect(on('ubuntu', jobs)).toEqual([suites.join(' ')]);
+    expect(on('ubuntu', jobs).flatMap((files) => files.split(' ')).sort()).toEqual(suites);
   });
   it('Given 로컬 관문이 Linux를 맡은 일부 검사 / Then 영향받는 파일의 Windows 작업만 만든다', () => {
     expect(cloudJobs({ ...all, scope: 'some', suites: [suites[0]], linux: false }, suites).map((job) => job.suites)).toEqual([suites[0]]);

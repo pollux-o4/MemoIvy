@@ -62,10 +62,13 @@ export function planRun({ event, ref, releasePending, files }) {
   return files ? impactOf(files) : everything('비교할 통과 커밋을 찾지 못함');
 }
 
+/** 2026-12 실측: 한 대는 약 70초로 Windows의 가장 긴 파일보다 길다. */
+const LINUX_MACHINES = 2;
+
 /**
  * 클라우드 e2e 작업 목록. 전체 시간은 가장 긴 작업이 정한다.
  * Windows는 앱들이 화면 포커스 하나를 다퉈 한 기계에서 함께 돌릴 수 없으므로 파일마다 기계를 따로 쓴다.
- * Linux는 파일마다 가상 화면을 따로 띄워 한 기계에서 함께 돌린다(lib/worker-budget.mjs).
+ * Linux는 파일마다 가상 화면을 따로 띄워 한 기계에서 함께 돌리므로(lib/worker-budget.mjs) 기계 LINUX_MACHINES대에 번갈아 나눈다.
  * @param {Impact & { linux: boolean }} plan @param {string[]} existing
  * @returns {{ os: string, name: string, suites: string }[]}
  */
@@ -73,7 +76,9 @@ export function cloudJobs({ scope, suites, linux }, existing = currentSuites()) 
   if (scope === 'none') return [];
   const files = scope === 'all' ? existing : suites;
   const windows = files.map((file) => ({ os: 'windows-2025', name: path.basename(file, '.e2e.ts'), suites: file }));
-  return linux ? [...windows, { os: 'ubuntu-24.04', name: '묶음', suites: files.join(' ') }] : windows;
+  if (!linux) return windows;
+  const groups = Array.from({ length: LINUX_MACHINES }, (_, machine) => files.filter((_file, i) => i % LINUX_MACHINES === machine)).filter((group) => group.length);
+  return [...windows, ...groups.map((group, i) => ({ os: 'ubuntu-24.04', name: `묶음 ${i + 1}`, suites: group.join(' ') }))];
 }
 
 /**

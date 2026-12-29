@@ -22,6 +22,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
 
+env:
+  # 작업마다 필요한 도구만 준비한다. mise가 .mise.toml의 나머지 도구를 알아서 설치하지 않게 한다.
+  MISE_TASK_RUN_AUTO_INSTALL: 'false'
+
 jobs:
   plan:
     if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
@@ -82,7 +86,7 @@ jobs:
       - uses: actions/checkout@v7
       # 키는 빌드에 들어가는 모든 입력이다. engine 밖에서 읽는 파일은 테스트가 빠짐을 잡는다(scripts/ci-workflow.test.ts).
       - id: cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ${{ matrix.file }}
           key: engine-debug-${{ matrix.os }}-${{ hashFiles('engine/Cargo.*', 'engine/src/**', '.cargo/config.toml', '.mise.toml', 'desktop/canvas_bounds.json') }}
@@ -93,6 +97,12 @@ jobs:
           browsers: 'false'
       - if: steps.cache.outputs.cache-hit != 'true'
         run: mise run build:engine:debug
+      # 작업 끝에 맡기면 rust-cache의 정리가 먼저 target을 비워 저장할 파일이 없다. 빌드 직후 저장한다.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ matrix.file }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7
         with:
           name: engine-${{ matrix.os }}
@@ -115,8 +125,6 @@ jobs:
       E2E_ENGINE: prebuilt
       # 애니메이션이 도는 경로는 Windows에서, 모션 줄이기 경로는 로컬 관문과 같이 Linux에서 확인한다(ADR-0017).
       E2E_MOTION: ${{ startsWith(matrix.os, 'windows') && 'full' || 'reduce' }}
-      # 이 작업에 필요 없는 도구(rust·gitleaks)를 mise가 알아서 설치하지 않게 한다.
-      MISE_TASK_RUN_AUTO_INSTALL: 'false'
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
