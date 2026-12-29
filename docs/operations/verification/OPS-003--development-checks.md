@@ -49,16 +49,21 @@ Scenario: 근거가 부족하면 출시 전에 다시 검사한다
   Given Windows와 로컬 결과 중 하나가 없는 출시 커밋
   When 출시를 시작한다
   Then 클라우드에서 전체를 검사한다
+
+Scenario: 검사하지 못한 e2e는 통과로 보이지 않는다
+  Given 검사할 e2e가 있는 변경
+  When 엔진 준비가 실패하거나 e2e를 건너뛴다
+  Then 필수 체크를 실패로 보고한다
 ```
 
-검증: `scripts/gate.test.ts`, `scripts/release-ci-gate.test.ts`, `scripts/e2e-impact.test.ts`.
+검증: `scripts/gate.test.ts`, `scripts/release-ci-gate.test.ts`, `scripts/e2e-impact.test.ts`, `scripts/ci-workflow.test.ts`.
 
 ### 테스트 작성
 
 - 시간 예산: `vitest.config.ts`에서 일괄 관리. 기준은 CI 실측 최댓값의 약 2배. 초과 시 멈춤·대기 누락·성능 저하로 보고 수정.
 - 명세 연결: e2e 제목은 검증하는 명세 ID로 시작. 명세별 실행은 `mise run test:e2e -- -t <ID>`. `scripts/e2e-contract-ids.test.ts`에서 검사.
 - 대기: 앱이 알리는 상태나 화면 결과 기준. 고정 시간 대기는 변화가 없음을 확인할 때만 사용. 카메라는 `settle`로 대기. 데스크톱 단위 테스트의 시간은 가짜 시계 사용(`scripts/fixed-wait.test.ts`에서 검사).
-- 모션: e2e는 기본으로 모션 줄이기 적용. 움직임 자체를 검증하면 `launch(dir, { motion: 'full' })`. CI Windows는 `E2E_MOTION=full`.
+- 모션: e2e는 기본으로 모션 줄이기 적용. 움직임 자체를 검증하면 `launch(dir, { motion: 'full' })`. CI Windows는 `E2E_MOTION=full`, CI Linux는 로컬과 같은 모션 줄이기.
 - 파일 배치: `e2e/<영역>_<주제>.e2e.ts`. 파일 단위로 동시에 실행하므로 가장 긴 파일이 전체 시간을 결정.
 - 격리: 테스트마다 새 데이터 폴더 사용. 실패한 앱은 `e2e/support/app.ts`에서 종료.
 - OS 전용 명령(`pgrep`·`powershell` 등)을 쓰는 e2e: `skipIf`/`runIf`로 해당 OS에 한정. `scripts/e2e-platform-guard.test.ts`에서 검사.
@@ -68,6 +73,8 @@ Scenario: 근거가 부족하면 출시 전에 다시 검사한다
 - 정적·단위 검증: `mise run verify`로 통일. 로컬 관문과 CI에서 같은 작업 실행. 훅 설치는 `mise run hooks:install`.
 - 브라우저 준비: `setup:browsers`에서 Playwright 버전에 맞는 헤드리스 Chromium 자동 설치. 로컬·CI 공용.
 - CI(`.github/workflows/ci.yml`): Windows e2e와 비밀정보 검사. 로컬 관문을 거치지 않은 변경은 Linux 검사까지 실행(ADR-0017).
+- 클라우드 e2e: Windows는 파일마다 다른 기계에서 동시에 실행하고, Linux는 파일마다 가상 화면을 나눠 기계 두 대에서 실행. 작업 목록은 `scripts/lib/e2e-impact.mjs`의 `cloudJobs`에서 생성하므로 e2e 파일을 추가하면 작업도 함께 추가. 가장 긴 파일이 전체 시간을 결정하므로 길어진 파일은 주제별로 분리.
+- 클라우드 준비물: 엔진은 `엔진 준비` 작업에서 한 번 빌드하여 공유하고 입력이 같으면 캐시 사용. e2e 작업은 준비를 먼저 마친 뒤 엔진을 받으므로 두 준비 시간이 겹침. e2e 작업은 `scripts/install-e2e.mjs`로 필요한 패키지만 설치. e2e가 새 패키지를 쓰면 이 파일의 목록에 추가.
 - 검사 추가·변경: mise 작업에서만 수정하고 워크플로에서는 호출만 수행. 도구 준비는 `.github/actions/setup`에서 공유.
 - e2e 범위: dev에서 마지막으로 통과한 커밋 이후의 변경 기준. 출시 PR이 열려 있거나 기준이 불분명하면 전체 실행. 전체를 통과한 커밋에만 `전체 검사`·`Windows 전체 검사` 체크 기록.
 - e2e 실패 시: 실행 요약에 명세 ID·멈춘 위치·재현 명령 표시. 동작 추적(Playwright trace)과 마지막 화면은 `e2e-evidence` 산출물로 업로드. 추적은 `npx playwright show-trace <파일>`로 확인.
