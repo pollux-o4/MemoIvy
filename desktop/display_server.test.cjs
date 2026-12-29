@@ -27,7 +27,9 @@ test('Wayland 세션의 주 프로세스는 어떤 설정에서도 XWayland 스�
 test('Wayland 세션은 고정 창만 XWayland 호스트로 옮긴다', () => {
   const strategy = displayServer('linux', { WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0' });
   assert.equal(strategy.pinning, 'host');
+  assert.equal(strategy.locate, 'pointer');
   assert.deepEqual(strategy.pinHostSwitches, [['ozone-platform', 'x11']]);
+  assert.equal(displayServer('linux', { WAYLAND_DISPLAY: 'wayland-0', DISPLAY: ':0', MEMOIVY_PIN_HOST: '1' }).locate, 'pointer');
 });
 
 test('XWayland가 없는 Wayland 세션은 같은 프로세스 고정으로 물러난다', () => {
@@ -35,5 +37,7 @@ test('XWayland가 없는 Wayland 세션은 같은 프로세스 고정으로 물�
 });
 
 test('MEMOIVY_PIN_HOST=1이면 X11에서도 호스트 경로를 쓴다(e2e 검증용)', () => {
-  assert.equal(displayServer('linux', { XDG_SESSION_TYPE: 'x11', DISPLAY: ':0', MEMOIVY_PIN_HOST: '1' }).pinning, 'host');
+  const strategy = displayServer('linux', { XDG_SESSION_TYPE: 'x11', DISPLAY: ':0', MEMOIVY_PIN_HOST: '1' });
+  assert.equal(strategy.pinning, 'host');
+  assert.equal(strategy.locate, 'bounds');
 });

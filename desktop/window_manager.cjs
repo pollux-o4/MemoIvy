@@ -3,7 +3,6 @@
 const { randomUUID } = require('node:crypto');
 const { isExpanded } = require('./window_expansion.cjs');
 const { homeToReplace, shouldShowLibrary, windowKey } = require('./window_policy.cjs');
-const { boundsOf, boundsToWindowOptions } = require('./window_bounds.cjs');
 const { RENDERER_FLUSH_TIMEOUT_MS } = require('./timeouts.cjs');
 
 // 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
@@ -174,9 +173,9 @@ function createWindowManager({
     };
   }
 
-  function emitWindowState(win) {
+  function emitWindowState(win, overrides = {}) {
     if (win && !win.isRemote && !win.isDestroyed() && !win.webContents.isDestroyed()) {
-      win.webContents.send('memoivy:window-state', windowState(win));
+      win.webContents.send('memoivy:window-state', { ...windowState(win), ...overrides });
     }
   }
 
@@ -210,9 +209,10 @@ function createWindowManager({
     windowByKey.set(key, remoteWindow);
   }
 
-  /** 창 위치·크기를 다른 프로세스로 옮길 때 쓴다. */
-  function windowBoundsOf(win) {
-    return boundsOf(win);
+  /** 창을 다른 프로세스로 옮길 때 넘길 모양. 크기는 그림자 여백을 포함한 최대화 전 값이다. */
+  function shapeOf(win) {
+    const { width, height } = win.getNormalBounds();
+    return { size: { width, height }, maximized: win.isMaximized() };
   }
 
   /** 창이 처음 표시될 때까지 기다린다. 창 이동은 새 창이 보인 뒤에 원래 창을 닫아 화면 공백을 없앤다. */
@@ -232,7 +232,7 @@ function createWindowManager({
     win.close();
   }
 
-  function createWindow(kind = 'library', id, { bounds, size, alwaysOnTop = false } = {}) {
+  function createWindow(kind = 'library', id, { size, origin, alwaysOnTop = false, beforeShow } = {}) {
     const key = windowKey(kind, id);
     const existing = windowByKey.get(key);
     if (existing && !existing.isDestroyed()) {
@@ -245,7 +245,8 @@ function createWindowManager({
     const options = windowFrame.options(windowKinds[kind], nativeTheme.shouldUseDarkColors);
     const win = new BrowserWindow({
       ...options,
-      ...boundsToWindowOptions(bounds ?? size, options),
+      ...(size ? { width: Math.max(size.width, options.minWidth), height: Math.max(size.height, options.minHeight) } : {}),
+      ...origin,
       ...(alwaysOnTop ? { alwaysOnTop: true } : {}),
       frame: false,
       show: false,
@@ -264,7 +265,8 @@ function createWindowManager({
     windows.add(win);
     approvedContents.add(contents);
     windowByKey.set(key, win);
-    win.once('ready-to-show', () => {
+    const reveal = () => {
+      if (win.isDestroyed()) return;
       win.show();
       if (alwaysOnTop) {
         win.setAlwaysOnTop(true, PIN_LEVEL);
@@ -272,7 +274,9 @@ function createWindowManager({
       }
       windowFrame.afterShow(win);
       replaceOtherHome(key);
-    });
+    };
+    const prepared = beforeShow?.(contents);
+    win.once('ready-to-show', () => { if (prepared) void prepared.then(reveal, reveal); else reveal(); });
     const sendWindowState = () => { if (!contents.isDestroyed()) contents.send('memoivy:window-state', windowState(win)); };
     for (const name of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'always-on-top-changed']) win.on(name, sendWindowState);
     win.webContents.on('will-navigate', (event, target) => {
@@ -350,7 +354,9 @@ function createWindowManager({
     toggleAlwaysOnTop,
     keyOf,
     adopt,
-    boundsOf: windowBoundsOf,
+    shapeOf,
+    /** 창을 옮기는 동안 원래 창에 고정 표시를 먼저 보여 준다. 실제 상태는 toggleAlwaysOnTop이 끝날 때 다시 알린다. */
+    previewPinned: (win) => emitWindowState(win, { alwaysOnTop: true }),
     whenShown,
     closeWithoutFlush,
     peerClosed,

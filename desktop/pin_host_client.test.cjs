@@ -15,8 +15,8 @@ function fakeHost(log) {
   child.crash = () => { port.emit('disconnect'); child.emit('exit', 1); };
   const hostChannel = createPeerChannel(port, {
     handlers: {
-      'window.open': (params) => log.push(['open', params.kind]),
-      'window.flush': ({ key }) => { log.push(['flush', key]); return { size: { width: 400, height: 500 } }; },
+      theme: ({ dark }) => log.push(['theme', dark]),
+      'window.open': (params) => log.push(['open', params]),
       'window.close': ({ key }) => log.push(['close', key]),
       'host.quit': () => log.push(['quit']),
     },
@@ -38,6 +38,7 @@ function harness({ idleMs = 20, spawn } = {}) {
     spawnHost: () => { spawned += 1; child = spawn ? spawn(spawned) : fakeHost(log); return child; },
     readyTimeoutMs: 30,
     handlers: {},
+    isDark: () => true,
     onHostLost: (keys) => lost.push(...keys),
     idleMs,
   });
@@ -49,10 +50,12 @@ test('호스트는 첫 고정 때만 뜨고 여러 고정 창이 한 프로세�
   const h = harness();
   assert.equal(h.spawns(), 0);
   assert.equal(h.client.isRunning(), false);
-  await h.client.open('note', 'a', 'note:a', { width: 1, height: 1 });
-  await h.client.open('canvas', undefined, 'canvas', { width: 1, height: 1 });
+  await h.client.open('note', 'a', 'note:a', { size: { width: 1, height: 1 }, anchor: { origin: { x: 10, y: 20 } } });
+  await h.client.open('canvas', undefined, 'canvas', { size: { width: 1, height: 1 }, anchor: undefined });
   assert.equal(h.spawns(), 1);
   assert.equal(h.client.openCount(), 2);
+  assert.deepEqual(h.log[0], ['theme', true]); // 창이 뜨기 전에 테마가 먼저 맞는다
+  assert.deepEqual(h.log[1], ['open', { kind: 'note', id: 'a', size: { width: 1, height: 1 }, anchor: { origin: { x: 10, y: 20 } } }]);
 });
 
 test('마지막 고정 창이 사라지면 유휴 시간 뒤 호스트를 내린다', async () => {
@@ -72,15 +75,6 @@ test('유휴 시간 안에 다시 고정하면 호스트를 재사용한다', as
   await new Promise((resolve) => setTimeout(resolve, 70));
   assert.equal(h.spawns(), 1);
   assert.equal(h.client.isRunning(), true);
-});
-
-test('고정 해제는 호스트 창 초안을 먼저 저장하고 크기를 돌려받는다', async () => {
-  const h = harness();
-  await h.client.open('note', 'a', 'note:a', {});
-  assert.deepEqual(await h.client.detach('note:a'), { size: { width: 400, height: 500 } });
-  h.client.release('note:a');
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(h.log.slice(1), [['flush', 'note:a'], ['close', 'note:a']]);
 });
 
 test('고정 창을 가진 호스트가 비정상 종료하면 잃은 창 키를 알린다', async () => {

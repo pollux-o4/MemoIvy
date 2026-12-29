@@ -9,10 +9,10 @@ const XWAYLAND = [['ozone-platform', 'x11']];
 const STRATEGIES = Object.freeze({
   /** 같은 프로세스에서 setAlwaysOnTop으로 고정한다(Windows·macOS·X11). */
   native: Object.freeze({ name: 'native', launchSwitches: [], pinning: 'in-process', pinHostSwitches: [] }),
-  /** 주 프로세스는 Wayland, 고정 창만 XWayland 호스트로 옮긴다. */
-  waylandPinHost: Object.freeze({ name: 'wayland-pin-host', launchSwitches: [], pinning: 'host', pinHostSwitches: XWAYLAND }),
+  /** 주 프로세스는 Wayland, 고정 창만 XWayland 호스트로 옮긴다. 창 좌표가 숨겨져 포인터로 자리를 찾는다(window_locator). */
+  waylandPinHost: Object.freeze({ name: 'wayland-pin-host', launchSwitches: [], pinning: 'host', locate: 'pointer', pinHostSwitches: XWAYLAND }),
   /** 검증용: X11 세션에서도 고정 창 호스트 경로를 실행한다(MEMOIVY_PIN_HOST=1). */
-  forcedPinHost: Object.freeze({ name: 'forced-pin-host', launchSwitches: [], pinning: 'host', pinHostSwitches: XWAYLAND }),
+  forcedPinHost: Object.freeze({ name: 'forced-pin-host', launchSwitches: [], pinning: 'host', locate: 'bounds', pinHostSwitches: XWAYLAND }),
 });
 
 function isWaylandSession(env) {
@@ -25,8 +25,8 @@ function isWaylandSession(env) {
  */
 function displayServer(platform, env) {
   if (platform !== 'linux') return STRATEGIES.native;
-  if (env.MEMOIVY_PIN_HOST === '1') return STRATEGIES.forcedPinHost;
   if (isWaylandSession(env) && env.DISPLAY) return STRATEGIES.waylandPinHost;
+  if (env.MEMOIVY_PIN_HOST === '1') return STRATEGIES.forcedPinHost;
   return STRATEGIES.native;
 }
 

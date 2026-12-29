@@ -12,9 +12,10 @@ const unavailable = (message) => Object.assign(new Error(message), { code: 'PIN_
  * @param spawnHost () => ChildProcess  IPC 포트를 가진 호스트 프로세스를 띄운다.
  * @param handlers 호스트가 주 프로세스에 보내는 요청 처리표(엔진·창 이동·목록 규칙).
  * @param onHostLost (keys) => void  호스트가 고정 창을 가진 채 예기치 않게 끝났을 때.
+ * @param isDark () => boolean  주 프로세스의 현재 테마. 호스트 창은 항상 이 값을 따른다.
  * @param onForget (key) => void  원격 창이 사라져 창 관리자 목록에서 지워야 할 때(목록 SSoT 유지).
  */
-function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () => {}, idleMs = 30000, readyTimeoutMs = 15000 }) {
+function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () => {}, isDark = () => false, idleMs = 30000, readyTimeoutMs = 15000 }) {
   const keys = new Set();
   let host; // 실행 중이거나 시작 중인 호스트
   let exiting = Promise.resolve(); // 종료 중인 이전 호스트가 끝나면 풀린다
@@ -84,6 +85,8 @@ function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () =>
     current.child.disconnect?.();
   }
 
+  function syncTheme() { host?.channel.notify('theme', { dark: isDark() }); }
+
   function forget(key) {
     if (!keys.delete(key)) return;
     onForget(key);
@@ -102,7 +105,6 @@ function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () =>
       isMinimized: () => false,
       isMaximized: () => false,
       isFullScreen: () => false,
-      isAlwaysOnTop: () => true,
       restore: () => {},
       hide: () => {},
       show: notify('window.focus'),
@@ -119,19 +121,13 @@ function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () =>
 
   return {
     /** 호스트에 고정 창을 열고 표시될 때까지 기다린다. */
-    async open(kind, id, key, bounds) {
+    async open(kind, id, key, placement) {
       const channel = await connected();
-      await channel.request('window.open', { kind, id, bounds });
+      syncTheme();
+      await channel.request('window.open', { kind, id, ...placement });
       keys.add(key);
       return remoteWindow(key);
     },
-    /** 고정 해제 전: 호스트 창 초안을 저장하고 크기를 돌려받는다. 창은 새 창이 보인 뒤 release로 닫는다. */
-    async detach(key) {
-      if (!host || !keys.has(key)) throw unavailable('Pinned window is not open');
-      return host.channel.request('window.flush', { key });
-    },
-    /** 주 창이 보이기 직전 호스트 창을 숨겨 두 창이 겹쳐 보이지 않게 한다. */
-    hide(key) { host?.channel.notify('window.hide', { key }); },
     release(key) {
       host?.channel.notify('window.close', { key });
       forget(key);
@@ -140,6 +136,7 @@ function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () =>
     forget,
     broadcast(event) { if (host && keys.size > 0) host.channel.notify('event', event); },
     async flushAll() { if (host && keys.size > 0) await host.channel.request('windows.flushAll'); },
+    syncTheme,
     stop,
     isRunning: () => Boolean(host),
     openCount: () => keys.size,

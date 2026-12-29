@@ -92,7 +92,7 @@ export function App({ bridge, preview, initialScreen, initialId, initialFilesTab
 
   if (isProductionFileWithoutBridge) return <main className="bridge-failure"><div className="bridge-mark"><Icon name="close"/></div><h1>앱 연결을 시작하지 못했어요</h1><p>MemoIvy 저장 엔진에 연결할 수 없습니다. 입력 데이터는 변경되지 않았습니다.</p><button className="secondary-button" onClick={() => window.location.reload()}>다시 시도</button></main>;
 
-  return <div className={`app-root app-${screen}${frame}`}>
+  return <div className={`app-root app-${screen}${frame}`} aria-busy={!store.snapshot && screen !== 'help'}>
     {localPreview && <div className="preview-banner"><span><i/> 화면 미리보기</span><span>변경 사항은 저장되지 않습니다</span></div>}
     {!store.snapshot && <div className="startup-state"><span className="loading-orbit"/><span>메모를 불러오는 중</span></div>}
     {store.snapshot && screen === 'library' && <Library store={store} onOpenNote={(id) => void openNote(id)} onOpenCanvas={(id) => void navigate('canvas', id)} onCreate={(project) => void createNote(project)} onOpenSettings={() => void openSettings()}/>}

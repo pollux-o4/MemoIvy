@@ -6,119 +6,110 @@ const { createHostPinning } = require('./pin_migration.cjs');
 
 const ID = '49fcbca1-94f1-48bb-8f1d-8a2261d50bb4';
 const KEY = `note:${ID}`;
+const SIZE = { width: 380, height: 420 };
+const ANCHOR = { origin: { x: 240, y: 120 } };
 
-function harness({ openFails = false, detachFails = false, quitting = false, localBounds = { x: 240, y: 120, width: 380, height: 420 }, hostBounds = { x: 640, y: 180, width: 500, height: 600 } } = {}) {
+function fakeWindow(name = 'local') {
+  return { name, destroyed: false, isDestroyed() { return this.destroyed; } };
+}
+
+function harness(options = {}) {
+  const { openFails = false, quitting = false, size = SIZE } = options;
+  const anchor = 'anchor' in options ? options.anchor : ANCHOR;
   const log = [];
   const entries = new Map();
-  let release;
-  const shown = new Promise((resolve) => { release = resolve; });
   const windows = {
+    previewPinned: () => log.push(['preview']),
     flushRenderer: async (win) => log.push(['flush', win.name]),
-    boundsOf: () => localBounds,
+    shapeOf: () => ({ size, maximized: false }),
     adopt: (key, win) => { entries.set(key, win); log.push(['adopt', key]); },
-    entry: (key) => entries.get(key),
-    forget: (key) => { if (entries.get(key)?.isRemote) entries.delete(key); },
-    createWindow: (kind, id, options) => { const win = { name: 'local', kind, id, options }; entries.set(`note:${id}`, win); log.push(['create', kind, options?.bounds]); return win; },
-    whenShown: async () => { log.push(['shown']); await shown; },
+    forget: (key) => { entries.delete(key); log.push(['forget', key]); },
+    createWindow: (kind, id) => { const win = fakeWindow(); entries.set(`${kind}:${id}`, win); log.push(['create', kind, id]); return win; },
     closeWithoutFlush: (win) => log.push(['close', win.name]),
     broadcastError: (code) => log.push(['error', code]),
     isQuitting: () => quitting,
-    hide: (win) => log.push(['hide', win.name]),
   };
   const remote = { isRemote: true, name: 'remote' };
   const host = {
-    open: async (kind, _id, _key, bounds) => { if (openFails) throw new Error('spawn failed'); log.push(['host.open', kind, bounds]); return remote; },
-    detach: async (key) => { if (detachFails) throw new Error('timeout'); log.push(['host.flush', key]); return { bounds: hostBounds }; },
+    open: async (kind, _id, _key, placement) => {
+      if (openFails) throw new Error('spawn failed');
+      log.push(['host.open', kind, placement]);
+      return remote;
+    },
     release: (key) => log.push(['host.release', key]),
-    hide: (key) => log.push(['host.hide', key]),
   };
-  return { pinning: createHostPinning({ windows, host }), windows, log, entries, remote, release };
+  const locate = async () => anchor;
+  return { pinning: createHostPinning({ windows, host, locate }), windows, host, log, entries, remote };
 }
 
-test('고정: 초안 저장 → 원래 위치·크기로 호스트 창 표시 → 원격 등록 → 원래 창 닫기 순서', async () => {
+test('Given 주 프로세스 창과 위치 기준점 When 고정 Then 초안 저장·호스트 창 표시·초안 재저장·등록·원래 창 닫기 순서로 anchor와 size를 전달한다', async () => {
   const h = harness();
-  const local = { name: 'local' };
+  const local = fakeWindow();
   assert.equal(await h.pinning.toggle(local, KEY), true);
-  assert.deepEqual(h.log, [['flush', 'local'], ['host.open', 'note', { x: 240, y: 120, width: 380, height: 420 }], ['adopt', KEY], ['close', 'local']]);
+  assert.deepEqual(h.log, [
+    ['preview'],
+    ['flush', 'local'],
+    ['host.open', 'note', { size: SIZE, maximized: false, anchor: ANCHOR }],
+    ['flush', 'local'],
+    ['adopt', KEY],
+    ['close', 'local'],
+  ]);
   assert.equal(h.entries.get(KEY), h.remote);
 });
 
-test('고정 해제: 호스트 초안 저장 → 같은 위치·크기로 주 창 표시 → 호스트 창 닫기', async () => {
+test('Given 위치 기준점을 못 구함(undefined) When 고정 Then undefined anchor를 전달하며 고정을 진행한다', async () => {
+  const h = harness({ anchor: undefined });
+  const local = fakeWindow();
+  assert.equal(await h.pinning.toggle(local, KEY), true);
+  assert.deepEqual(h.log[2], ['host.open', 'note', { size: SIZE, maximized: false, anchor: undefined }]);
+  assert.equal(h.entries.get(KEY), h.remote);
+});
+
+test('Given 이미 이동 중인 창 When 거듭 토글 Then 두 번째 토글은 무시한다', async () => {
   const h = harness();
-  h.entries.set(KEY, h.remote);
-  h.release();
-  assert.equal(await h.pinning.toggle(h.remote, KEY), false);
-  assert.deepEqual(h.log, [['host.flush', KEY], ['create', 'note', { x: 640, y: 180, width: 500, height: 600 }], ['shown'], ['host.hide', KEY], ['host.release', KEY]]);
-  assert.equal(h.entries.get(KEY).name, 'local');
+  let finishOpen;
+  h.host.open = async (kind, _id, _key, placement) => {
+    h.log.push(['host.open', kind, placement]);
+    await new Promise((resolve) => { finishOpen = resolve; });
+    return h.remote;
+  };
+  const local = fakeWindow();
+  const first = h.pinning.toggle(local, KEY);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(await h.pinning.toggle(local, KEY), false);
+  finishOpen();
+  assert.equal(await first, true);
+  assert.equal(h.log.filter(([step]) => step === 'host.open').length, 1);
 });
 
-test('Given Wayland 창(0,0) When 해제 후 다시 고정 Then 이전 고정 위치(x,y)와 현재 크기를 복원한다', async () => {
-  const h = harness({ localBounds: { x: 0, y: 0, width: 410, height: 460 }, hostBounds: { x: 640, y: 180, width: 500, height: 600 } });
-  h.entries.set(KEY, h.remote);
-  h.release();
-  await h.pinning.toggle(h.remote, KEY);
-  h.log.length = 0;
-  await h.pinning.toggle({ name: 'local' }, KEY);
-  assert.deepEqual(h.log[1], ['host.open', 'note', { x: 640, y: 180, width: 410, height: 460 }]);
-});
-
-test('이동 중인 창의 거듭된 토글은 무시한다', async () => {
+test('Given 호스트 창이 열린 뒤 When 마지막 초안 저장 중 원래 창이 닫힘 Then 호스트 창을 release하고 등록하지 않는다', async () => {
   const h = harness();
-  h.entries.set(KEY, h.remote);
-  const first = h.pinning.toggle(h.remote, KEY);
-  assert.equal(h.pinning.isMoving(KEY), true);
-  assert.equal(await h.pinning.toggle(h.remote, KEY), true);
-  h.release();
-  await first;
-  assert.equal(h.log.filter(([step]) => step === 'host.flush').length, 1);
-  assert.equal(h.pinning.isMoving(KEY), false);
-});
-
-test('호스트를 띄우지 못하면 원래 창을 그대로 두고 오류를 알린다', async () => {
-  const h = harness({ openFails: true });
-  assert.equal(await h.pinning.toggle({ name: 'local' }, KEY), false);
-  assert.deepEqual(h.log, [['flush', 'local'], ['error', 'PIN_FAILED']]);
-});
-
-test('호스트를 잃으면 창을 고정 해제 상태로 다시 연다', () => {
-  const h = harness();
-  h.entries.set(KEY, h.remote);
-  h.pinning.recover([KEY]);
-  assert.deepEqual(h.log, [['create', 'note', undefined], ['error', 'PIN_HOST_EXITED']]);
-});
-
-// 계약: 호스트 창이 뜨는 동안 원래 창이 닫히면 방금 연 호스트 창을 닫고 등록하지 않는다(닫은·삭제한 메모 부활 방지).
-test('고정 이동 중 원래 창이 닫히면 호스트 창을 버린다', async () => {
-  const h = harness();
-  const local = { name: 'local', destroyed: false, isDestroyed() { return this.destroyed; } };
-  h.windows.flushRenderer = async () => { local.destroyed = true; };
+  const local = fakeWindow();
+  let flushes = 0;
+  h.windows.flushRenderer = async () => { flushes += 1; if (flushes === 2) local.destroyed = true; };
   assert.equal(await h.pinning.toggle(local, KEY), false);
   assert.equal(h.entries.has(KEY), false);
-  assert.deepEqual(h.log.filter(([s]) => s.startsWith('host')), [['host.open', 'note', { x: 240, y: 120, width: 380, height: 420 }], ['host.release', KEY]]);
+  assert.deepEqual(h.log.filter(([s]) => s.startsWith('host')), [
+    ['host.open', 'note', { size: SIZE, maximized: false, anchor: ANCHOR }],
+    ['host.release', KEY],
+  ]);
 });
 
-// 계약: 고정 해제가 실패하면 호스트 창을 그대로 두고 등록을 유지하며 오류를 알린다.
-test('고정 해제 실패는 원격 창을 유지하고 오류를 알린다', async () => {
-  const h = harness({ detachFails: true });
-  h.entries.set(KEY, h.remote);
-  assert.equal(await h.pinning.toggle(h.remote, KEY), true);
-  assert.equal(h.entries.get(KEY), h.remote);
-  assert.deepEqual(h.log, [['error', 'UNPIN_FAILED']]);
+test('Given host.open 실패 When 고정 Then 원래 창을 유지하고 PIN_FAILED를 알린다', async () => {
+  const h = harness({ openFails: true });
+  const local = fakeWindow();
+  assert.equal(await h.pinning.toggle(local, KEY), false);
+  assert.deepEqual(h.log, [['preview'], ['flush', 'local'], ['host.release', KEY], ['error', 'PIN_FAILED']]);
+  assert.equal(h.entries.has(KEY), false);
 });
 
-// 계약: 새 주 창이 표시되지 못하면 원격 창 등록을 되돌린다.
-test('되돌린 주 창이 표시되지 못하면 원격 창으로 되돌린다', async () => {
-  const h = harness();
-  h.entries.set(KEY, h.remote);
-  h.windows.whenShown = async () => { throw new Error('closed'); };
-  assert.equal(await h.pinning.toggle(h.remote, KEY), true);
-  assert.equal(h.entries.get(KEY), h.remote);
-  assert.equal(h.log.some(([s]) => s === 'host.release'), false);
-});
+test('Given 호스트 비정상 종료 When recover 호출 Then 창을 다시 열고 PIN_HOST_EXITED를 알리며 종료 중이면 아무것도 하지 않는다', () => {
+  const active = harness();
+  active.entries.set(KEY, active.remote);
+  active.pinning.recover([KEY]);
+  assert.deepEqual(active.log, [['forget', KEY], ['create', 'note', ID], ['error', 'PIN_HOST_EXITED']]);
 
-// 계약: 앱 종료 중에는 호스트를 잃어도 창을 다시 열지 않는다.
-test('종료 중 호스트 상실은 창을 다시 열지 않는다', () => {
-  const h = harness({ quitting: true });
-  h.pinning.recover([KEY]);
-  assert.deepEqual(h.log, []);
+  const quitting = harness({ quitting: true });
+  quitting.pinning.recover([KEY]);
+  assert.deepEqual(quitting.log, []);
 });

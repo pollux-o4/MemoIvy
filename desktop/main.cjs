@@ -15,6 +15,8 @@ const { createWindowManager } = require('./window_manager.cjs');
 const { installIpc } = require('./ipc_router.cjs');
 const { displayServer } = require('./display_server.cjs');
 const { missingSwitches, toArgs, applySwitches, forwardedArgs, PROCESS_MODEL_SWITCHES, HOST_INHERITED_SWITCHES } = require('./chromium_switches.cjs');
+const { createPointerLocator, locateByBounds } = require('./window_locator.cjs');
+const { openPointerProbe } = require('./x11_pointer_probe.cjs');
 const { createPinHostClient } = require('./pin_host_client.cjs');
 const { createHostPinning } = require('./pin_migration.cjs');
 const { runPinHost } = require('./pin_host_role.cjs');
@@ -88,7 +90,6 @@ function runPrimary() {
       handlers: {
         'engine.request': ({ op, params }) => (op === 'importLegacy' ? runLegacyImport(engineRuntime, params?.path) : runEngineRequest(engineRuntime, op, params)),
         'engine.flush': () => engineRuntime.flush(),
-        'pin.release': ({ key }) => hostPinning.unpin(key),
         'home.opened': ({ key }) => windowManager.homeOpened(key),
         'window.closed': ({ key }) => {
           // 목록 복귀 판단(peerClosed)이 원격 항목을 봐야 해서 먼저 하고, 실패해도 호스트 유휴 정리는 거른다.
@@ -102,7 +103,9 @@ function runPrimary() {
       },
       onHostLost: (keys) => hostPinning.recover(keys),
       onForget: (key) => windowManager.forget(key),
+      isDark: () => nativeTheme.shouldUseDarkColors,
     });
+    nativeTheme.on('updated', pinHost.syncTheme);
   }
 
   windowManager = createWindowManager({
@@ -119,7 +122,10 @@ function runPrimary() {
     getSnapshot: () => engineRuntime.snapshot(),
     ...(pinHost ? { pinning: { toggle: (win, key) => hostPinning.toggle(win, key) }, peers: pinHost } : {}),
   });
-  if (pinHost) hostPinning = createHostPinning({ windows: windowManager, host: pinHost });
+  if (pinHost) {
+    const locate = display.locate === 'pointer' ? createPointerLocator({ openProbe: openPointerProbe }) : locateByBounds;
+    hostPinning = createHostPinning({ windows: windowManager, host: pinHost, locate });
+  }
 
   async function doQuit() {
     if (!windowManager.beginQuit()) return;
