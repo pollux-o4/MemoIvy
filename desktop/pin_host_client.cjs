@@ -119,9 +119,9 @@ function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () =>
 
   return {
     /** 호스트에 고정 창을 열고 표시될 때까지 기다린다. */
-    async open(kind, id, key, size) {
+    async open(kind, id, key, bounds) {
       const channel = await connected();
-      await channel.request('window.open', { kind, id, size });
+      await channel.request('window.open', { kind, id, bounds });
       keys.add(key);
       return remoteWindow(key);
     },

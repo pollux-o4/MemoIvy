@@ -11,8 +11,8 @@ function runPinHost({ electron, context, windowFrame, windowKinds, preloadPath, 
   let manager;
   const channel = createPeerChannel(process, {
     handlers: {
-      'window.open': async ({ kind, id, size }) => {
-        const win = manager.createWindow(kind, id, { size, alwaysOnTop: true });
+      'window.open': async ({ kind, id, bounds, size }) => {
+        const win = manager.createWindow(kind, id, { bounds: bounds ?? size, alwaysOnTop: true });
         await manager.whenShown(win);
       },
       'window.focus': ({ key }) => { const win = manager.entry(key); if (win && !win.isDestroyed()) { win.show(); win.focus(); } },
@@ -23,7 +23,7 @@ function runPinHost({ electron, context, windowFrame, windowKinds, preloadPath, 
         const win = manager.entry(key);
         if (!win || win.isDestroyed()) throw new Error('Pinned window is not open');
         await manager.flushRenderer(win);
-        return { size: manager.sizeOf(win) };
+        return { bounds: manager.boundsOf(win) };
       },
       'windows.flushAll': () => manager.flushAll(),
       event: (event) => { engine.observe(event); manager.broadcast(event); },

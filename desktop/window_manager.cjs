@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const { isExpanded } = require('./window_expansion.cjs');
 const { homeToReplace, shouldShowLibrary, windowKey } = require('./window_policy.cjs');
+const { boundsOf, boundsToWindowOptions } = require('./window_bounds.cjs');
 const { RENDERER_FLUSH_TIMEOUT_MS } = require('./timeouts.cjs');
 
 // 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
@@ -209,10 +210,9 @@ function createWindowManager({
     windowByKey.set(key, remoteWindow);
   }
 
-  /** 창 크기(그림자 여백 제외 전 BrowserWindow 크기)를 다른 프로세스로 옮길 때 쓴다. */
-  function sizeOf(win) {
-    const [width, height] = win.getSize();
-    return { width, height };
+  /** 창 위치·크기를 다른 프로세스로 옮길 때 쓴다. */
+  function windowBoundsOf(win) {
+    return boundsOf(win);
   }
 
   /** 창이 처음 표시될 때까지 기다린다. 창 이동은 새 창이 보인 뒤에 원래 창을 닫아 화면 공백을 없앤다. */
@@ -232,7 +232,7 @@ function createWindowManager({
     win.close();
   }
 
-  function createWindow(kind = 'library', id, { size, alwaysOnTop = false } = {}) {
+  function createWindow(kind = 'library', id, { bounds, size, alwaysOnTop = false } = {}) {
     const key = windowKey(kind, id);
     const existing = windowByKey.get(key);
     if (existing && !existing.isDestroyed()) {
@@ -245,7 +245,8 @@ function createWindowManager({
     const options = windowFrame.options(windowKinds[kind], nativeTheme.shouldUseDarkColors);
     const win = new BrowserWindow({
       ...options,
-      ...(size ? { width: Math.max(size.width, options.minWidth), height: Math.max(size.height, options.minHeight) } : {}),
+      ...boundsToWindowOptions(bounds ?? size, options),
+      ...(alwaysOnTop ? { alwaysOnTop: true } : {}),
       frame: false,
       show: false,
       webPreferences: {
@@ -264,8 +265,11 @@ function createWindowManager({
     approvedContents.add(contents);
     windowByKey.set(key, win);
     win.once('ready-to-show', () => {
-      if (alwaysOnTop) win.setAlwaysOnTop(true, PIN_LEVEL);
       win.show();
+      if (alwaysOnTop) {
+        win.setAlwaysOnTop(true, PIN_LEVEL);
+        emitWindowState(win);
+      }
       windowFrame.afterShow(win);
       replaceOtherHome(key);
     });
@@ -297,7 +301,8 @@ function createWindowManager({
     const target = rendererTarget(kind, id);
     const load = isPackaged ? win.loadURL(target) : win.loadURL(target).catch((error) => {
       console.error('Could not load the development renderer:', error.message);
-      broadcast({ version: 1, event: 'error', error: { code: 'RENDERER_UNAVAILABLE', message: 'Start the frontend development server on 127.0.0.1:5173.' } });
+      const host = (() => { try { return new URL(target).host; } catch { return target; } })();
+      broadcast({ version: 1, event: 'error', error: { code: 'RENDERER_UNAVAILABLE', message: `Start the frontend development server on ${host}.` } });
     });
     void load;
     return win;
@@ -345,7 +350,7 @@ function createWindowManager({
     toggleAlwaysOnTop,
     keyOf,
     adopt,
-    sizeOf,
+    boundsOf: windowBoundsOf,
     whenShown,
     closeWithoutFlush,
     peerClosed,

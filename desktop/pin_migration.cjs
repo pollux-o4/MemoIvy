@@ -4,13 +4,25 @@
 // 이동 순서: 원래 창 초안 저장 → 새 창 표시 확인 → 원래 창 닫기. 저장이 먼저라 새 창은 최신 데이터를 읽고, 표시가 먼저라 화면 공백이 없다.
 
 const { parseWindowKey } = require('./window_policy.cjs');
+const { hasKnownPosition, mergeMigrationBounds } = require('./window_bounds.cjs');
 
 /**
- * @param windows 창 관리자(flushRenderer·sizeOf·adopt·entry·createWindow·whenShown·closeWithoutFlush·broadcastError)
+ * @param windows 창 관리자(flushRenderer·boundsOf·adopt·entry·createWindow·whenShown·closeWithoutFlush·broadcastError)
  * @param host 고정 창 호스트 연결(open·detach·release)
  */
 function createHostPinning({ windows, host }) {
   const moving = new Set();
+  // 세션 내 고정 위치 기억: Wayland(xdg-shell)가 (0, 0)을 돌려줄 때 이전 고정 위치를 복원한다.
+  const MAX_REMEMBERED_BOUNDS = 64;
+  const rememberedBounds = new Map();
+  function rememberBounds(key, bounds) {
+    if (!hasKnownPosition(bounds)) return;
+    rememberedBounds.delete(key);
+    rememberedBounds.set(key, bounds);
+    if (rememberedBounds.size > MAX_REMEMBERED_BOUNDS) {
+      rememberedBounds.delete(rememberedBounds.keys().next().value);
+    }
+  }
 
   async function guarded(key, fallback, move) {
     if (!key || moving.has(key)) return fallback;
@@ -29,7 +41,8 @@ function createHostPinning({ windows, host }) {
       try {
         await windows.flushRenderer(win);
         const { kind, id } = parseWindowKey(key);
-        const remote = await host.open(kind, id, key, windows.sizeOf(win));
+        const targetBounds = mergeMigrationBounds(windows.boundsOf(win), rememberedBounds.get(key));
+        const remote = await host.open(kind, id, key, targetBounds);
         opened = true;
         // 이동 중 사용자가 닫았거나 메모가 삭제됐다: 방금 연 호스트 창을 버려 닫은 창이 되살아나지 않게 한다.
         if (win.isDestroyed?.()) { host.release(key); return false; }
@@ -50,10 +63,12 @@ function createHostPinning({ windows, host }) {
       const remote = windows.entry(key);
       if (!remote?.isRemote) return false;
       try {
-        const { size } = await host.detach(key);
+        const result = await host.detach(key);
+        const bounds = result?.bounds ?? result?.size;
+        rememberBounds(key, bounds);
         const { kind, id } = parseWindowKey(key);
         windows.forget(key);
-        const local = windows.createWindow(kind, id, { size });
+        const local = windows.createWindow(kind, id, { bounds });
         try {
           await windows.whenShown(local);
         } catch (error) {
