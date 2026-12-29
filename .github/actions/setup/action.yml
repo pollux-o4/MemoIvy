@@ -4,6 +4,12 @@ inputs:
   rust-components:
     description: 추가로 설치할 rustup 구성 요소(공백 구분)
     default: ''
+  rust:
+    description: Rust 도구와 빌드 캐시 준비 여부. 캐시가 있어도 도구 확인에 10초 이상 든다
+    default: 'true'
+  packages:
+    description: 설치할 npm 패키지. all(전부), e2e(e2e 실행용만), none
+    default: all
   browsers:
     description: 단위·e2e 테스트가 쓰는 Playwright Chromium 헤드리스 셸 설치 여부
     default: 'true'
@@ -24,15 +30,22 @@ runs:
         $dir | Add-Content $env:GITHUB_PATH
     - uses: jdx/mise-action@v4
       with:
-        install_args: node rust
-    - uses: Swatinem/rust-cache@v2
+        # 버전을 정하지 않으면 mise가 새로 나올 때마다(거의 매일) 캐시를 버리고 다시 받는다.
+        version: 2026.12.21
+        install_args: node ${{ inputs.rust == 'true' && 'rust' || '' }}
+    - if: inputs.rust == 'true'
+      uses: Swatinem/rust-cache@v2
       with:
         workspaces: engine
     - if: inputs.rust-components != ''
       shell: bash
       run: rustup component add ${{ inputs.rust-components }}
-    - shell: bash
+    - if: inputs.packages == 'all'
+      shell: bash
       run: npm ci
+    - if: inputs.packages == 'e2e'
+      shell: bash
+      run: node scripts/install-e2e.mjs
     - if: inputs.browsers == 'true'
       shell: bash
       run: mise run setup:browsers

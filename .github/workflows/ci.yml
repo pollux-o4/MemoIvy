@@ -34,8 +34,8 @@ jobs:
       pull-requests: read
     outputs:
       scope: ${{ steps.plan.outputs.scope }}
-      suites: ${{ steps.plan.outputs.suites }}
       linux: ${{ steps.plan.outputs.linux }}
+      jobs: ${{ steps.plan.outputs.jobs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -65,43 +65,105 @@ jobs:
       # 검사 목록은 mise verify 한 곳에 둔다. 로컬 관문도 같은 작업을 실행한다.
       - run: mise run verify
 
-  # 돌릴 것이 없어도 작업은 만든다: 필수 체크 이름(ADR-0015)이 보고되지 않으면 병합이 막힌다.
+  # e2e 작업들이 나눠 쓸 엔진. 입력이 같으면 캐시에서 꺼내 Rust 준비와 빌드를 건너뛴다. plan을 기다리지 않고 함께 출발한다.
+  engine:
+    if: ${{ !(github.event_name == 'pull_request' && github.head_ref == 'dev') }}
+    name: 엔진 준비 (${{ matrix.os }})
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            file: engine/target/debug/memoivy-engine
+          - os: windows-2025
+            file: engine/target/debug/memoivy-engine.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # 키는 빌드에 들어가는 모든 입력이다. engine 밖에서 읽는 파일은 테스트가 빠짐을 잡는다(scripts/ci-workflow.test.ts).
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ matrix.file }}
+          key: engine-debug-${{ matrix.os }}-${{ hashFiles('engine/Cargo.*', 'engine/src/**', '.cargo/config.toml', '.mise.toml', 'desktop/canvas_bounds.json') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup
+        with:
+          packages: none
+          browsers: 'false'
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: mise run build:engine:debug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-${{ matrix.os }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
+  e2e-run:
+    needs: [plan, engine]
+    if: needs.plan.outputs.jobs != '[]'
+    name: e2e ${{ matrix.name }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      E2E_ENGINE: prebuilt
+      # 애니메이션이 도는 경로는 Windows에서, 모션 줄이기 경로는 로컬 관문과 같이 Linux에서 확인한다(ADR-0017).
+      E2E_MOTION: ${{ startsWith(matrix.os, 'windows') && 'full' || 'reduce' }}
+      # 이 작업에 필요 없는 도구(rust·gitleaks)를 mise가 알아서 설치하지 않게 한다.
+      MISE_TASK_RUN_AUTO_INSTALL: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          rust: 'false'
+          packages: e2e
+          browsers: 'false' # test:e2e가 스스로 준비한다.
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-${{ matrix.os }}
+          path: engine/target/debug
+      - if: runner.os == 'Linux'
+        run: |
+          chmod +x engine/target/debug/memoivy-engine # 산출물은 실행 권한을 보존하지 않는다.
+          # 러너에 이미 있으면 apt 갱신(8~18초)을 건너뛴다.
+          { command -v Xvfb && command -v xvfb-run; } || { sudo apt-get update && sudo apt-get install -y xvfb; }
+          # Ubuntu 24.04 AppArmor가 비특권 user namespace를 막아 Chromium 샌드박스가 뜨지 않는다. 앱 샌드박스는 끄지 않는다.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - shell: bash
+        run: mise run test:e2e -- $SUITES
+        env:
+          SUITES: ${{ matrix.suites }}
+          E2E_EVIDENCE_DIR: ${{ runner.temp }}/e2e-evidence
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-evidence-${{ matrix.os }}-${{ matrix.name }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/e2e-evidence
+          if-no-files-found: warn
+
+  # 필수 체크 이름(ADR-0015)으로 결과를 모은다. 돌릴 것이 없어도 보고해야 병합이 막히지 않고, 앞 작업이 실패해도 돌아야 건너뜀이 통과로 보이지 않는다.
   e2e:
-    needs: plan
+    needs: [plan, engine, e2e-run]
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     name: Electron e2e (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      SCOPE: ${{ (startsWith(matrix.os, 'windows') || needs.plan.outputs.linux == 'true') && needs.plan.outputs.scope || 'none' }}
-      # 로컬 관문은 모션 줄이기로 빠르게 돌리므로, 애니메이션이 도는 경로는 여기서 확인한다.
-      E2E_MOTION: full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
     steps:
-      - if: env.SCOPE != 'none'
-        uses: actions/checkout@v7
-      - if: env.SCOPE != 'none'
-        uses: ./.github/actions/setup
-      - if: env.SCOPE != 'none' && runner.os == 'Linux'
-        run: |
-          # 러너에 이미 있으면 apt 갱신(8~18초)을 건너뛴다.
-          { command -v Xvfb && command -v xvfb-run; } || { sudo apt-get update && sudo apt-get install -y xvfb; }
-          # Ubuntu 24.04 AppArmor가 비특권 user namespace를 막아 Chromium 샌드박스가 뜨지 않는다. 앱 샌드박스는 끄지 않는다.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - if: env.SCOPE != 'none'
-        shell: bash
-        run: mise run test:e2e -- $SUITES
+      - run: test "$PLAN" = success && { test "$RUN" = success || { test "$RUN" = skipped && test "$JOBS" = '[]'; }; }
         env:
-          SUITES: ${{ needs.plan.outputs.suites }}
-          E2E_EVIDENCE_DIR: ${{ runner.temp }}/e2e-evidence
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-evidence-${{ matrix.os }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/e2e-evidence
-          if-no-files-found: warn
+          PLAN: ${{ needs.plan.result }}
+          RUN: ${{ needs.e2e-run.result }}
+          JOBS: ${{ needs.plan.outputs.jobs }}
 
   release-version:
     name: 출시 버전 확인
@@ -131,7 +193,7 @@ jobs:
 
   # 출시 관문의 근거(scripts/lib/release-evidence.mjs). e2e를 일부만 돌린 커밋에는 남지 않는다.
   windows-full:
-    needs: [plan, e2e, secrets]
+    needs: [plan, e2e-run, secrets]
     if: needs.plan.outputs.scope == 'all'
     name: Windows 전체 검사
     runs-on: ubuntu-24.04
@@ -140,7 +202,7 @@ jobs:
       - run: echo "Windows 전체 검사를 통과했다."
 
   full:
-    needs: [plan, check, e2e, secrets]
+    needs: [plan, check, e2e-run, secrets]
     if: needs.plan.outputs.scope == 'all' && needs.plan.outputs.linux == 'true'
     name: 전체 검사
     runs-on: ubuntu-24.04

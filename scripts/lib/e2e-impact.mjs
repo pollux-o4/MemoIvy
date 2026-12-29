@@ -2,6 +2,7 @@
 // 규칙에 없는 파일은 영향 범위를 모르므로 전체를 돌린다. 파일·규칙 수에 비례한다(O(파일×규칙)).
 
 import { readdirSync } from 'node:fs';
+import path from 'node:path';
 
 /** @typedef {{ scope: 'none' | 'some' | 'all', suites: string[], reason: string }} Impact */
 
@@ -18,7 +19,7 @@ const RULES = [
   [/^(biome|knip|\.jscpd)\.json$|^\.dependency-cruiser\.cjs$/, NOTHING],
   [/^\.github\/(?!workflows\/ci\.yml$|actions\/setup\/)/, NOTHING],
   // e2e가 쓰는 실행 도구와 이 규칙 자체는 빼서 전체 실행으로 보낸다.
-  [/^scripts\/(?!budget\.mjs$|e2e-plan\.mjs$|lib\/(time-budget|e2e-impact)\.mjs$)/, NOTHING],
+  [/^scripts\/(?!budget\.mjs$|e2e-plan\.mjs$|install-e2e\.mjs$|lib\/(time-budget|e2e-impact)\.mjs$)/, NOTHING],
   // 화면 기능 → 그 기능을 조작하는 e2e 영역(e2e/<영역>_*.e2e.ts).
   [/^frontend\/features\/canvas\//, ['canvas']],
   [/^frontend\/features\/editor\//, ['editing', 'desktop', 'canvas']],
@@ -59,6 +60,20 @@ export function planRun({ event, ref, releasePending, files }) {
   if (!devPush && event !== 'pull_request') return everything('수동 실행 또는 출시');
   if (devPush && releasePending) return everything('출시 PR이 열려 있음');
   return files ? impactOf(files) : everything('비교할 통과 커밋을 찾지 못함');
+}
+
+/**
+ * 클라우드 e2e 작업 목록. 전체 시간은 가장 긴 작업이 정한다.
+ * Windows는 앱들이 화면 포커스 하나를 다퉈 한 기계에서 함께 돌릴 수 없으므로 파일마다 기계를 따로 쓴다.
+ * Linux는 파일마다 가상 화면을 따로 띄워 한 기계에서 함께 돌린다(lib/worker-budget.mjs).
+ * @param {Impact & { linux: boolean }} plan @param {string[]} existing
+ * @returns {{ os: string, name: string, suites: string }[]}
+ */
+export function cloudJobs({ scope, suites, linux }, existing = currentSuites()) {
+  if (scope === 'none') return [];
+  const files = scope === 'all' ? existing : suites;
+  const windows = files.map((file) => ({ os: 'windows-2025', name: path.basename(file, '.e2e.ts'), suites: file }));
+  return linux ? [...windows, { os: 'ubuntu-24.04', name: '묶음', suites: files.join(' ') }] : windows;
 }
 
 /**

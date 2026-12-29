@@ -33,6 +33,11 @@ run = "npm run storybook"
 description = "릴리스 실행파일 빌드"
 run = "npm run build"
 
+[tasks."build:engine:debug"]
+hide = true
+description = "e2e가 쓰는 개발용 엔진 빌드. 로컬 e2e 준비와 CI 엔진 작업이 함께 쓴다"
+run = "cargo build --manifest-path engine/Cargo.toml --locked"
+
 [tasks."package:dir"]
 description = "현재 운영체제 배포 폴더 생성"
 run = "npm run desktop:dir"

@@ -13,7 +13,8 @@ const root = path.resolve(import.meta.dirname, '../..');
 export default async function setup(project: TestProject) {
   // 첫 불러오기가 실행파일을 내려받는다. 파일들이 동시에 내려받으면 쓰는 중인 파일을 실행해 ETXTBSY로 실패한다.
   await import('electron');
-  await new Promise<void>((resolve, reject) => spawn('cargo', ['build', '--manifest-path', 'engine/Cargo.toml', '--locked'], { cwd: root, stdio: 'inherit' }).on('exit', (code) => (code ? reject(new Error('engine build failed')) : resolve())));
+  // 클라우드는 같은 코드로 한 번 빌드한 엔진을 모든 작업이 나눠 쓴다(ci.yml engine).
+  if (process.env.E2E_ENGINE !== 'prebuilt') await new Promise<void>((resolve, reject) => spawn('mise', ['run', 'build:engine:debug'], { cwd: root, stdio: 'inherit' }).on('exit', (code) => (code ? reject(new Error('engine build failed')) : resolve())));
   // 창을 열 때마다 모듈 수백 개를 따로 받지 않도록 묶어 둔다. StrictMode 재마운트 회귀를 잡으려고 개발용 React로 빌드한다.
   const outDir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-web-'));
   const configFile = path.join(root, 'vite.config.ts');
