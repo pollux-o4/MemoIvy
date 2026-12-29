@@ -4,6 +4,7 @@
 /storybook-static/
 /release/
 /artifacts/installers/
+/artifacts/bench/
 **/target/
 *.snap
 /artifacts/ui-review/*.png
