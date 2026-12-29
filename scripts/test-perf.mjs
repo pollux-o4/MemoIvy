@@ -22,7 +22,12 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1440, height: 900 } });
 await page.goto(`${storybook.url}/iframe.html?id=${STORY}&viewMode=story`);
 await page.waitForFunction(() => document.querySelectorAll('[data-note-id]').length >= 200, null, { timeout: 60000 });
-await page.waitForTimeout(1000);
+/** 카메라가 멈출 때까지 기다린다. 고정 시간 대신 앱이 알리는 상태(data-moving)를 따른다. */
+const settle = async () => {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.locator('.canvas-world:not([data-moving])').waitFor({ state: 'attached' });
+};
+await settle();
 
 /**
  * 페이지 안에서 한 장면을 FRAMES 프레임 동안 돌린다. input(i)은 프레임마다 입력을 보낸다.
@@ -85,7 +90,6 @@ const scenario = (name, setup) => page.evaluate(async ({ name, setup, FRAMES }) 
     const now = offset(); steps.push(Math.hypot(now[0] - last[0], now[1] - last[1])); last = now;
   }
   input.end();
-  await new Promise((done) => setTimeout(done, 600));
   const sorted = [...work].sort((a, b) => a - b);
   // 튐: 한 프레임 이동량이 앞뒤 프레임 평균보다 얼마나 큰가. 스프링 가감속처럼 서서히 변하면 1 근처다.
   let jump = 0;
@@ -97,9 +101,9 @@ let failed = false;
 for (const [name, setup] of selectedScenes) {
   // 앞 장면이 남긴 위치·배율에 흔들리지 않게 장면마다 캔버스를 처음 연 화면(전체 보기)에서 시작한다.
   await page.getByRole('button', { name: '전체 보기' }).click();
-  await page.waitForTimeout(1500);
+  await settle();
   const runs = [];
-  for (let k = 0; k < RUNS; k++) runs.push(await scenario(name, setup));
+  for (let k = 0; k < RUNS; k++) { runs.push(await scenario(name, setup)); await settle(); }
   // 부하에 흔들리는 측정이라 세 번 중 중앙값으로 판정한다.
   const mid = (key) => runs.map((r) => r[key]).sort((a, b) => a - b)[RUNS >> 1];
   const result = { avg: mid('avg'), p95: mid('p95'), max: mid('max'), jump: mid('jump'), moved: mid('moved') };
