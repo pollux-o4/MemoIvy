@@ -73,7 +73,7 @@ Scenario: 검사하지 못한 e2e는 통과로 보이지 않는다
 - 정적·단위 검증: `mise run verify`로 통일. 로컬 관문과 CI에서 같은 작업 실행. 훅 설치는 `mise run hooks:install`.
 - 브라우저 준비: `setup:browsers`에서 Playwright 버전에 맞는 헤드리스 Chromium 자동 설치. 로컬·CI 공용.
 - CI(`.github/workflows/ci.yml`): Windows e2e와 비밀정보 검사. 로컬 관문을 거치지 않은 변경은 Linux 검사까지 실행(ADR-0017).
-- 클라우드 e2e: Windows는 파일마다 다른 기계에서 동시에 실행하고, Linux는 한 기계에서 파일마다 가상 화면을 나눠 실행. 작업 목록은 `scripts/lib/e2e-impact.mjs`의 `cloudJobs`에서 생성하므로 e2e 파일을 추가하면 작업도 함께 추가. 가장 긴 파일이 전체 시간을 결정하므로 길어진 파일은 주제별로 분리.
+- 클라우드 e2e: Windows는 파일마다 다른 기계에서 동시에 실행하고, Linux는 파일마다 가상 화면을 나눠 기계 두 대에서 실행. 작업 목록은 `scripts/lib/e2e-impact.mjs`의 `cloudJobs`에서 생성하므로 e2e 파일을 추가하면 작업도 함께 추가. 가장 긴 파일이 전체 시간을 결정하므로 길어진 파일은 주제별로 분리.
 - 클라우드 준비물: 엔진은 `엔진 준비` 작업에서 한 번 빌드하여 공유하고 입력이 같으면 캐시 사용. e2e 작업은 `scripts/install-e2e.mjs`로 필요한 패키지만 설치. e2e가 새 패키지를 쓰면 이 파일의 목록에 추가.
 - 검사 추가·변경: mise 작업에서만 수정하고 워크플로에서는 호출만 수행. 도구 준비는 `.github/actions/setup`에서 공유.
 - e2e 범위: dev에서 마지막으로 통과한 커밋 이후의 변경 기준. 출시 PR이 열려 있거나 기준이 불분명하면 전체 실행. 전체를 통과한 커밋에만 `전체 검사`·`Windows 전체 검사` 체크 기록.
