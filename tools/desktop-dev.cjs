@@ -4,6 +4,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const { displayServer } = require('../desktop/display_server.cjs');
 const { toArgs } = require('../desktop/chromium_switches.cjs');
+const { DEFAULT_DEV_PORT } = require('../desktop/app_context.cjs');
 const children = new Set();
 let stopping = false;
 function parsePort(argv, env) {
@@ -15,7 +16,7 @@ function parsePort(argv, env) {
     else if (!arg.startsWith('-') && raw === undefined) raw = arg;
   }
   raw ??= env.MEMOIVY_DEV_PORT || env.PORT;
-  const port = raw === undefined ? 5173 : Number(raw);
+  const port = raw === undefined ? DEFAULT_DEV_PORT : Number(raw);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`유효하지 않은 포트 번호입니다: ${raw}`);
   }

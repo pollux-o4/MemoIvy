@@ -14,7 +14,7 @@ const { createEngineRuntime } = require('./engine_runtime.cjs');
 const { createWindowManager } = require('./window_manager.cjs');
 const { installIpc } = require('./ipc_router.cjs');
 const { displayServer } = require('./display_server.cjs');
-const { missingSwitches, toArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
+const { missingSwitches, toArgs, applySwitches, forwardedArgs, PROCESS_MODEL_SWITCHES, HOST_INHERITED_SWITCHES } = require('./chromium_switches.cjs');
 const { createPinHostClient } = require('./pin_host_client.cjs');
 const { createHostPinning } = require('./pin_migration.cjs');
 const { runPinHost } = require('./pin_host_role.cjs');
@@ -75,7 +75,12 @@ function runPrimary() {
   let hostPinning;
   if (display.pinning === 'host') {
     pinHost = createPinHostClient({
-      spawnHost: () => spawn(process.execPath, [...(app.isPackaged ? [] : [app.getAppPath()]), PIN_HOST_ROLE, ...toArgs(display.pinHostSwitches)], {
+      spawnHost: () => spawn(process.execPath, [
+        ...(app.isPackaged ? [] : [app.getAppPath()]),
+        PIN_HOST_ROLE,
+        ...forwardedArgs(HOST_INHERITED_SWITCHES, process.argv),
+        ...toArgs(display.pinHostSwitches),
+      ], {
         stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
         env: process.env,
       }),

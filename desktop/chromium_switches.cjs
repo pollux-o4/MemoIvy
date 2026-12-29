@@ -7,10 +7,17 @@
 // 네트워크 서비스: 앱은 로컬 렌더러만 불러 네트워크가 거의 없으므로 별도 유틸리티 프로세스 대신 메인 프로세스에서 돌린다(창 4개 기준 PSS 304→286MB 실측).
 // in-process-gpu는 약 5MB 절감에 그치고 GPU 장애가 메인을 함께 죽여 쓰지 않는다.
 const PROCESS_MODEL_SWITCHES = [['process-per-site', ''], ['enable-features', 'NetworkServiceInProcess2']];
+// 자식 Electron 프로세스(고정 창 호스트)가 주 프로세스와 같은 실행 환경(Snap 등)에서 뜨도록 넘기는 스위치.
+const HOST_INHERITED_SWITCHES = ['no-sandbox'];
 
 function hasFlag(argv, key) {
   const flag = `--${key}`;
   return argv.some((arg) => arg === flag || arg.startsWith(`${flag}=`));
+}
+
+/** argv에 있는 스위치만 골라 명령줄 인자로 반환한다. */
+function forwardedArgs(keys, argv) {
+  return keys.filter((key) => hasFlag(argv, key)).map((key) => `--${key}`);
 }
 
 /** argv에 사용자가 아직 주지 않은 스위치만 남긴다. 사용자가 준 값은 존중한다. */
@@ -28,4 +35,4 @@ function applySwitches(commandLine, switches, argv) {
   for (const [key, value] of missingSwitches(switches, argv)) commandLine.appendSwitch(key, value);
 }
 
-module.exports = { missingSwitches, toArgs, applySwitches, PROCESS_MODEL_SWITCHES };
+module.exports = { missingSwitches, toArgs, applySwitches, forwardedArgs, PROCESS_MODEL_SWITCHES, HOST_INHERITED_SWITCHES };
