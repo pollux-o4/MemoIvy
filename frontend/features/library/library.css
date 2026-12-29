@@ -39,6 +39,7 @@
 .card-open { min-width: 0; display: flex; border: 0; padding: 0; color: var(--memoivy-text); background: transparent; text-align: left; cursor: pointer; }
 .card-open:hover { background: transparent; }
 .card-open::after { content: ""; position: absolute; inset: 0; }
+.note-card:has(.card-open:active) { background: color-mix(in srgb,var(--memoivy-surface),var(--memoivy-text) 6%); transition-duration: 0s; }
 .card-content { position: relative; min-width: 0; flex: 1; padding: 10px 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
 .card-title-row { display: flex; align-items: center; gap: 8px; min-height: 18px; }
 .card-title-row .card-open { flex: 1; align-items: center; gap: 8px; min-height: inherit; }
