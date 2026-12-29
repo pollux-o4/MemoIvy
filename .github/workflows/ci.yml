@@ -137,12 +137,18 @@ jobs:
           packages: e2e
           browsers: 'false'
       - run: mise run 'setup:*'
-      - name: 엔진 받기
+      - name: 엔진 기다리기
         shell: bash
         timeout-minutes: 4 # 엔진 준비가 실패하면 여기서 끝난다.
-        run: until gh run download "$GITHUB_RUN_ID" --name "engine-${{ matrix.os }}" --dir engine/target/debug 2>/dev/null; do sleep 2; done
+        run: |
+          until curl -sS --fail --max-time 10 -H "Authorization: Bearer $GH_TOKEN" "$ARTIFACTS" | grep -q '"name": *"engine-'; do echo '아직 없음'; sleep 2; done
         env:
           GH_TOKEN: ${{ github.token }}
+          ARTIFACTS: ${{ github.api_url }}/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=engine-${{ matrix.os }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-${{ matrix.os }}
+          path: engine/target/debug
       - if: runner.os == 'Linux'
         run: |
           chmod +x engine/target/debug/memoivy-engine # 산출물은 실행 권한을 보존하지 않는다.
