@@ -70,4 +70,4 @@ function createAppContext({ app, env = process.env, platform = process.platform,
   return { dataDirectory, legacyNotesPath, engineExecutable, rendererTarget, isApprovedFrame, configureCsp };
 }
 
-module.exports = { createAppContext, DEFAULT_DEV_PORT, DEFAULT_DEV_URL };
+module.exports = { createAppContext, DEFAULT_DEV_PORT };
