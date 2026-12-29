@@ -63,7 +63,7 @@
 .menu-row > span, .menu-hint { white-space: nowrap; }
 .menu-row.destructive { color: var(--memoivy-danger); }
 .menu-row.destructive:hover, .menu-row.destructive:focus-visible { color: #fff; background: var(--memoivy-danger-fill); }
-.menu-row[aria-checked="true"] { color: var(--memoivy-accent); background: color-mix(in srgb, var(--memoivy-accent) 13%, transparent); }
+.menu-row[aria-checked="true"] { color: color-mix(in srgb, var(--memoivy-accent), var(--memoivy-text) 40%); background: color-mix(in srgb, var(--memoivy-accent) 13%, transparent); }
 .menu-row[aria-checked="true"]:hover { color: var(--memoivy-on-accent); background: var(--memoivy-accent); }
 .menu-hint { margin-left: 12px; color: var(--memoivy-muted); font: inherit; font-size: .9em; }
 .menu-row:hover .menu-hint, .menu-row:focus-visible .menu-hint { color: color-mix(in srgb, var(--memoivy-on-accent) 78%, transparent); }

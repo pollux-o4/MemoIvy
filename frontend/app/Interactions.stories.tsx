@@ -59,7 +59,7 @@ export const TitleOnlyCardSpacing: Story = {
     const canvas = within(canvasElement);
     const title = await canvas.findByText('Temp');
     const card = title.closest('.note-card') as HTMLElement;
-    const more = within(card).getByRole('button', { name: '더 보기' });
+    const more = within(card).getByRole('button', { name: '더보기' });
     const box = card.getBoundingClientRect();
     const gap = (el: Element) => { const r = el.getBoundingClientRect(); return [r.top - box.top, box.bottom - r.bottom]; };
     const [titleTop, titleBottom] = gap(title);
