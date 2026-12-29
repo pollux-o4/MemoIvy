@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
+import { type ReactElement, Suspense } from 'react';
 
 const state = vi.hoisted(() => ({ values: [] as unknown[], cursor: 0, bridge: { openWindow: vi.fn(), windowAction: vi.fn() } }));
 vi.mock('react', async (original) => ({
@@ -17,21 +17,21 @@ vi.mock('../shared/appearance', () => ({ useAppearance: () => {} }));
 vi.mock('../shared/useWindowFrame', () => ({ useWindowFrame: () => '' }));
 vi.mock('../shared/tooltip', () => ({ installTooltips: () => {} }));
 vi.mock('../shared/Icon', () => ({ Icon: () => null }));
-vi.mock('../features/library/Library', () => ({ Library: () => null }));
-vi.mock('../features/editor/Editor', () => ({ Editor: () => null }));
-vi.mock('../features/canvas/Canvas', () => ({ Canvas: () => null }));
-vi.mock('../features/attachments/Files', () => ({ Files: () => null }));
-vi.mock('../features/settings/Settings', () => ({ Settings: () => null }));
-vi.mock('../features/help/Help', () => ({ Help: () => null }));
 
 import { App } from './App';
-import { Canvas } from '../features/canvas/Canvas';
-import { Library } from '../features/library/Library';
+import { SCREENS } from './startup/screens';
+
+const { canvas: Canvas, library: Library } = SCREENS;
 
 function render(screen: 'library' | 'canvas', desktop = false) {
   state.cursor = 0;
   const root = App({ initialScreen: screen, ...(desktop ? { bridge: state.bridge as never } : {}) });
-  return (root.props.children as ReactElement<Record<string, unknown>>[]).filter(Boolean);
+  return shown(root.props.children);
+}
+/** 그려질 요소만 모은다. 화면은 코드를 기다리는 Suspense 안에 있다. */
+type Shown = ReactElement<Record<string, unknown>>;
+function shown(children: unknown): Shown[] {
+  return ([children].flat() as Shown[]).filter(Boolean).flatMap((element) => (element.type === Suspense ? shown(element.props.children) : [element]));
 }
 function open(elements: ReturnType<typeof render>, target: 'library' | 'canvas', id?: string) {
   const component = elements.find((element) => element.type === (target === 'canvas' ? Library : Canvas));

@@ -72,6 +72,8 @@ export const TitleOnlyCardSpacing: Story = {
 
 const expectMaximizeRoundTrip = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
+  // 데이터가 오면 창 틀이 실제 화면으로 바뀐다. 바뀐 뒤의 단추를 누른다.
+  await waitFor(() => expect(canvasElement.querySelector('.window-shell')).toBeNull());
   const button = await canvas.findByRole('button', { name: '최대화' });
   const icon = button.innerHTML;
   await userEvent.click(button);

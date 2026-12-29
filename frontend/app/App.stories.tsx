@@ -217,6 +217,44 @@ export const MarkdownHeadings: Story = { name: 'Markdown / Editor', render: () =
 export const MarkdownLibrary: Story = { name: 'Markdown / Library', render: () => previewApp('library', undefined, markdownSnapshot(), ['min(100%, 440px)', 740]) };
 export const MarkdownCanvas: Story = { name: 'Markdown / Canvas', render: () => previewApp('canvas', undefined, markdownSnapshot(), ['min(100%, 800px)', 740]) };
 export const EmptyLibrary: Story = { render: () => previewApp('library', undefined, { notes: [], assets: [], revision: 0, savedRevision: 0, preferences: {} }) };
+/** 엔진이 늦은 시작(PERF-003): 창 틀과 자리 표시가 먼저 보이고, 데이터가 오면 같은 자리에 들어온다. */
+let deliverSnapshot = () => {};
+export const LibraryOpeningLate: Story = {
+  render: () => {
+    const snapshot = makeSnapshot();
+    // 프로젝트가 있으면 보기 전환이 붙어 위쪽 줄이 커진다. 자리 표시는 이 높이를 잡는다.
+    snapshot.notes = snapshot.notes.map((note) => ({ ...note, canvas: { ...note.canvas, project: true } }));
+    const mock = storyBridge(snapshot);
+    const arrived = new Promise<void>((resolve) => { deliverSnapshot = resolve; });
+    const bridge: DesktopBridge = { ...mock, async request(op, params) { await arrived; return mock.request(op, params); } };
+    return <div className="theme-light" style={{ width: windowKinds.library.width, height: windowKinds.library.height, margin: '0 auto' }}><App bridge={bridge} preview={false} initialScreen="library"/></div>;
+  },
+  play: async ({ canvasElement }) => {
+    const placeOf = (selector: string) => {
+      const { x, y } = (canvasElement.querySelector(selector) as HTMLElement).getBoundingClientRect();
+      return `${selector} ${x},${y}`;
+    };
+    const parts = ['.window-controls', '.window-title', '.search-field', '.note-list > *'];
+    await expect(within(canvasElement).getByRole('status', { name: '메모를 불러오는 중' })).toBeVisible();
+    await expect(within(canvasElement).getByRole('button', { name: '창 닫기' })).toBeEnabled();
+    const held = parts.map(placeOf);
+    deliverSnapshot();
+    await within(canvasElement).findByRole('textbox', { name: '메모 검색' });
+    await expect(parts.map(placeOf).join(' · ')).toBe(held.join(' · '));
+  },
+};
+/** 엔진이 뜨지 않은 시작(SAVE-002): 기다림 표시를 멈추고 오류와 다시 확인을 보인다. */
+export const LibraryOpeningFailed: Story = {
+  render: () => {
+    const bridge: DesktopBridge = { ...storyBridge(), request: async () => { throw new Error('저장소를 열지 못했습니다.'); } };
+    return <div className="theme-light" style={{ width: windowKinds.library.width, height: windowKinds.library.height, margin: '0 auto' }}><App bridge={bridge} preview={false} initialScreen="library"/></div>;
+  },
+  play: async ({ canvasElement }) => {
+    const alert = await within(canvasElement).findByRole('alert');
+    await expect(within(alert).getByRole('button', { name: '다시 확인' })).toBeVisible();
+    await expect(within(canvasElement).queryByRole('status')).toBeNull();
+  },
+};
 export const NarrowWindow: Story = {
   render: () => previewApp('library', undefined, undefined, [360, 600]),
 };
