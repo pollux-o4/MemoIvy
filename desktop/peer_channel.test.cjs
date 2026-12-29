@@ -13,6 +13,9 @@ function portPair() {
   return [a, b];
 }
 
+/** 앞서 보낸 메시지가 모두 처리됐음을 시간 대신 순서로 확인한다: 통로는 순서를 지키므로 뒤따른 요청의 응답이 오면 앞선 것은 끝났다. */
+const delivered = (port) => assert.rejects(createPeerChannel(port).request('fence'), { code: 'PEER_UNKNOWN_METHOD' });
+
 test('요청은 상대 처리표의 결과·오류(code·snapshot 보존)로 끝난다', async () => {
   const [a, b] = portPair();
   const client = createPeerChannel(a);
@@ -25,11 +28,9 @@ test('요청은 상대 처리표의 결과·오류(code·snapshot 보존)로 끝
 
 test('알림은 응답 없이 처리표로 전달된다', async () => {
   const [a, b] = portPair();
-  const seen = [];
-  createPeerChannel(b, { handlers: { ping: (params) => seen.push(params) } });
+  const seen = new Promise((resolve) => createPeerChannel(b, { handlers: { ping: resolve } }));
   createPeerChannel(a).notify('ping', { n: 1 });
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.deepEqual(seen, [{ n: 1 }]);
+  assert.deepEqual(await seen, { n: 1 });
 });
 
 // 자원 회귀 방지: 대기 표는 응답·시간 초과·종료 어느 경로로도 비워져야 한다.
@@ -60,7 +61,7 @@ test('다른 프로토콜 버전의 메시지는 무시한다', async () => {
   let called = false;
   createPeerChannel(b, { handlers: { x: () => { called = true; } } });
   a.send({ v: 999, method: 'x' });
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await delivered(a);
   assert.equal(called, false);
 });
 
@@ -78,6 +79,6 @@ test('형식이 틀린 메시지는 무시한다', async () => {
   let called = false;
   createPeerChannel(b, { handlers: { toString: () => { called = true; } } });
   a.send({ v: 1, method: { toString: 'x' } });
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await delivered(a);
   assert.equal(called, false);
 });

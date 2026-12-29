@@ -32,11 +32,13 @@ function silentHost() {
   return child;
 }
 
+const READY_TIMEOUT_MS = 10_000;
+
 function harness({ idleMs = 20, spawn } = {}) {
   const log = []; const lost = []; let spawned = 0; let child;
   const client = createPinHostClient({
     spawnHost: () => { spawned += 1; child = spawn ? spawn(spawned) : fakeHost(log); return child; },
-    readyTimeoutMs: 30,
+    readyTimeoutMs: READY_TIMEOUT_MS,
     handlers: {},
     onHostLost: (keys) => lost.push(...keys),
     idleMs,
@@ -55,21 +57,24 @@ test('호스트는 첫 고정 때만 뜨고 여러 고정 창이 한 프로세�
   assert.equal(h.client.openCount(), 2);
 });
 
-test('마지막 고정 창이 사라지면 유휴 시간 뒤 호스트를 내린다', async () => {
+test('마지막 고정 창이 사라지면 유휴 시간 뒤 호스트를 내린다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const h = harness({ idleMs: 10 });
   const win = await h.client.open('note', 'a', 'note:a', { width: 1, height: 1 });
   win.close();
   assert.equal(win.isDestroyed(), true);
-  await new Promise((resolve) => setTimeout(resolve, 40));
+  t.mock.timers.tick(40);
   assert.equal(h.client.isRunning(), false);
   assert.deepEqual(h.lost, []);
 });
 
-test('유휴 시간 안에 다시 고정하면 호스트를 재사용한다', async () => {
+// 유휴 시간은 가짜 시계로 흘려 부하와 무관하게 같은 순서를 만든다.
+test('유휴 시간 안에 다시 고정하면 호스트를 재사용한다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const h = harness({ idleMs: 50 });
   (await h.client.open('note', 'a', 'note:a', {})).close();
   await h.client.open('note', 'b', 'note:b', {});
-  await new Promise((resolve) => setTimeout(resolve, 70));
+  t.mock.timers.tick(70);
   assert.equal(h.spawns(), 1);
   assert.equal(h.client.isRunning(), true);
 });
@@ -100,20 +105,25 @@ test('방송·종료 저장은 고정 창이 없으면 호스트를 깨우지 �
 });
 
 // 계약: 시작 확인이 오지 않으면 그 호스트를 종료하고, 다음 고정은 새 호스트로 다시 시도한다.
-test('시작 시간 초과 호스트는 종료되고 다음 고정은 새로 띄운다', async () => {
+test('시작 시간 초과 호스트는 종료되고 다음 고정은 새로 띄운다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const children = [];
   const h = harness({ spawn: (n) => { const c = n === 1 ? silentHost() : fakeHost([]); children.push(c); return c; } });
-  await assert.rejects(h.client.open('note', 'a', 'note:a', {}), { code: 'PIN_HOST_UNAVAILABLE' });
+  const opening = assert.rejects(h.client.open('note', 'a', 'note:a', {}), { code: 'PIN_HOST_UNAVAILABLE' });
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(READY_TIMEOUT_MS);
+  await opening;
   assert.equal(children[0].killed, true);
   await h.client.open('note', 'a', 'note:a', {});
   assert.equal(h.spawns(), 2);
 });
 
 // 계약: 내리는 중인 호스트는 재사용하지 않는다. 그 종료를 기다린 뒤 새 호스트를 띄운다(프로필 잠금 경합 방지).
-test('유휴 종료 직후 고정은 종료를 기다려 새 호스트를 띄운다', async () => {
+test('유휴 종료 직후 고정은 종료를 기다려 새 호스트를 띄운다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const h = harness({ idleMs: 1 });
   (await h.client.open('note', 'a', 'note:a', {})).close();
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  t.mock.timers.tick(5);
   await h.client.open('note', 'b', 'note:b', {});
   assert.equal(h.spawns(), 2);
   assert.equal(h.client.openCount(), 1);

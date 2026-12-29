@@ -59,7 +59,7 @@ export const TitleOnlyCardSpacing: Story = {
     const canvas = within(canvasElement);
     const title = await canvas.findByText('Temp');
     const card = title.closest('.note-card') as HTMLElement;
-    const more = within(card).getByRole('button', { name: '더 보기' });
+    const more = within(card).getByRole('button', { name: '더보기' });
     const box = card.getBoundingClientRect();
     const gap = (el: Element) => { const r = el.getBoundingClientRect(); return [r.top - box.top, box.bottom - r.bottom]; };
     const [titleTop, titleBottom] = gap(title);
@@ -72,6 +72,8 @@ export const TitleOnlyCardSpacing: Story = {
 
 const expectMaximizeRoundTrip = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
+  // 데이터가 오면 창 틀이 실제 화면으로 바뀐다. 바뀐 뒤의 단추를 누른다.
+  await waitFor(() => expect(canvasElement.querySelector('.window-shell')).toBeNull());
   const button = await canvas.findByRole('button', { name: '최대화' });
   const icon = button.innerHTML;
   await userEvent.click(button);

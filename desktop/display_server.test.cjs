@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { displayServer } = require('./display_server.cjs');
+const { displayServer, toolkitTheme } = require('./display_server.cjs');
 
 test('macOS와 Windows는 같은 프로세스에서 고정', () => {
   for (const platform of ['win32', 'darwin']) {
@@ -36,4 +36,11 @@ test('XWayland가 없는 Wayland 세션은 같은 프로세스 고정으로 물�
 
 test('MEMOIVY_PIN_HOST=1이면 X11에서도 호스트 경로를 쓴다(e2e 검증용)', () => {
   assert.equal(displayServer('linux', { XDG_SESSION_TYPE: 'x11', DISPLAY: ':0', MEMOIVY_PIN_HOST: '1' }).pinning, 'host');
+});
+
+test('PERF-003 · GTK 테마는 어두움을 포털로 아는 GNOME에서만 고정하고 사용자의 지정을 지킨다', () => {
+  assert.equal(toolkitTheme('linux', { XDG_CURRENT_DESKTOP: 'ubuntu:GNOME' }), 'Adwaita');
+  assert.equal(toolkitTheme('linux', { XDG_CURRENT_DESKTOP: 'ubuntu:GNOME', GTK_THEME: 'Yaru' }), undefined);
+  assert.equal(toolkitTheme('linux', { XDG_CURRENT_DESKTOP: 'XFCE' }), undefined);
+  assert.equal(toolkitTheme('win32', {}), undefined);
 });

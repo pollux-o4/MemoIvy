@@ -1,14 +1,9 @@
-import { useEffect, useEffectEvent, useState } from 'react';
-import type { DesktopBridge } from '../shared/engine_contract';
+import { Suspense, useEffect, useEffectEvent, useState } from 'react';
+import type { DesktopBridge, Opening } from '../shared/engine_contract';
 import { useMemoivy } from '../shared/useMemoivy';
 import { Icon } from '../shared/Icon';
-import { Library } from '../features/library/Library';
-import { Editor } from '../features/editor/Editor';
-import { Canvas } from '../features/canvas/Canvas';
-import { Files } from '../features/attachments/Files';
-import '../shared/motion.css';
-import { Settings } from '../features/settings/Settings';
-import { Help } from '../features/help/Help';
+import { SCREENS, type Screen, screenOf } from './startup/screens';
+import { WindowShell } from './startup/WindowShell';
 import type { HelpTopic } from '../shared/helpTopic';
 import { useAppearance } from '../shared/appearance';
 import { readLanguage, useLanguage } from '../shared/language';
@@ -16,22 +11,18 @@ import { useWindowFrame } from '../shared/useWindowFrame';
 import { installTooltips } from '../shared/tooltip';
 import { t } from '../shared/i18n';
 
-type Screen = 'library' | 'note' | 'canvas' | 'files' | 'settings' | 'help';
+const { library: Library, note: Editor, canvas: Canvas, files: Files, settings: Settings, help: Help } = SCREENS;
 
-export function App({ bridge, preview, initialScreen, initialId, initialFilesTab }: { bridge?: DesktopBridge; preview?: boolean; initialScreen?: Screen; initialId?: string; initialFilesTab?: 'used' | 'unused' }) {
-  const store = useMemoivy(bridge);
+export function App({ bridge, opening, preview, initialScreen, initialId, initialFilesTab }: { bridge?: DesktopBridge; opening?: Opening; preview?: boolean; initialScreen?: Screen; initialId?: string; initialFilesTab?: 'used' | 'unused' }) {
+  const store = useMemoivy(bridge, opening?.snapshot);
   const query = new URLSearchParams(window.location.search);
-  const [screen, setScreen] = useState<Screen>(() => {
-    if (initialScreen) return initialScreen;
-    const requested = query.get('window');
-    return requested === 'note' || requested === 'canvas' || requested === 'files' || requested === 'settings' || requested === 'help' ? requested : 'library';
-  });
+  const [screen, setScreen] = useState<Screen>(() => initialScreen ?? screenOf(window.location.search));
   const [activeId, setActiveId] = useState<string | undefined>(() => initialId ?? (initialScreen ? undefined : query.get('id') ?? undefined));
   const [navigationError, setNavigationError] = useState<string | null>(null);
   const [helpTopic, setHelpTopic] = useState<HelpTopic | null>(null);
   useAppearance(store.snapshot?.preferences);
   useLanguage(store.snapshot ? readLanguage(store.snapshot.preferences) : undefined, Boolean(window.memoivy) && !bridge);
-  const frame = useWindowFrame(store.bridge);
+  const frame = useWindowFrame(store.bridge, opening?.windowState);
   useEffect(() => installTooltips(), []);
   const localPreview = preview ?? (!bridge && !window.memoivy);
   const isProductionFileWithoutBridge = window.location.protocol === 'file:' && !window.memoivy && !bridge;
@@ -85,9 +76,7 @@ export function App({ bridge, preview, initialScreen, initialId, initialFilesTab
     if (window.memoivy) return;
     const navigate = (event: Event) => {
       const { kind, id } = (event as CustomEvent<{ kind: Screen; id?: string }>).detail;
-      if (kind === 'note' || kind === 'canvas' || kind === 'files' || kind === 'library' || kind === 'settings' || kind === 'help') {
-        setActiveId(id); setScreen(kind);
-      }
+      if (Object.hasOwn(SCREENS, kind)) { setActiveId(id); setScreen(kind); }
     };
     window.addEventListener('memoivy:preview-window', navigate);
     return () => window.removeEventListener('memoivy:preview-window', navigate);
@@ -95,16 +84,19 @@ export function App({ bridge, preview, initialScreen, initialId, initialFilesTab
 
   if (isProductionFileWithoutBridge) return <main className="bridge-failure"><div className="bridge-mark"><Icon name="close"/></div><h1>{t('app.bridgeFailed')}</h1><p>{t('app.bridgeFailedDetail')}</p><button className="secondary-button" onClick={() => window.location.reload()}>{t('common.retry')}</button></main>;
 
+  const shell = <WindowShell screen={screen} bridge={store.bridge} stalled={store.error !== null} onClose={() => void closeScreen()}/>;
   return <div className={`app-root app-${screen}${frame}`}>
     {localPreview && <div className="preview-banner"><span><i/> {t('app.previewBanner')}</span><span>{t('app.previewNotSaved')}</span></div>}
-    {!store.snapshot && <div className="startup-state"><span className="loading-orbit"/><span>{t('app.loading')}</span></div>}
+    {!store.snapshot && screen !== 'help' && shell}
+    <Suspense fallback={store.snapshot && shell}>
     {store.snapshot && screen === 'library' && <Library store={store} onOpenNote={(id) => void openNote(id)} onOpenCanvas={(id) => void navigate('canvas', id)} onCreate={(project) => void createNote(project)} onOpenSettings={() => void openSettings()}/>}
     {screen === 'help' && <Help bridge={store.bridge} onClose={() => void closeScreen()}/>}
     {store.snapshot && screen === 'settings' && <Settings store={store} onClose={() => void closeScreen()}/>}
     {store.snapshot && screen === 'note' && activeId && <Editor key={activeId} store={store} noteId={activeId} onClose={() => void closeScreen()}/>}
     {store.snapshot && screen === 'canvas' && <Canvas store={store} onOpenLibrary={() => void navigate('library')} scope={activeId} onOpenNote={(id) => void openNote(id)} onBack={() => void closeScreen()} onHelp={openHelp} onOpenSettings={() => void openSettings()}/>}
     {store.snapshot && screen === 'files' && <Files store={store} onClose={() => void closeScreen()} onOpenNote={(id) => void openNote(id)} initialTab={initialFilesTab}/>}
-    {helpTopic && screen !== 'help' && <Help bridge={store.bridge} initialTopic={helpTopic} onClose={() => setHelpTopic(null)}/>}
+    </Suspense>
+    {helpTopic && screen !== 'help' && <Suspense><Help bridge={store.bridge} initialTopic={helpTopic} onClose={() => setHelpTopic(null)}/></Suspense>}
     {(navigationError || store.error) && screen !== 'note' && <div className="global-error" role="alert"><Icon name="close" size={15}/><span>{navigationError || store.error}</span><button onClick={() => { if (navigationError) setNavigationError(null); else void store.request('snapshot').catch(() => undefined); }}>{t('app.recheck')}</button></div>}
   </div>;
 }

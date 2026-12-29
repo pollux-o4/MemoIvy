@@ -1,13 +1,19 @@
 import { useEffect } from 'react';
-import { type LanguageChoice, locale, localeOf, rememberChoice } from './i18n';
+import { LANGUAGE_PARAM, type LanguageChoice, languageChoice, locale, localeOf } from './i18n';
 import { saveAndReload } from './reload';
 
 /** 엔진 preference 키 `language`에 저장해 모든 창이 snapshot으로 공유한다(UI-003). */
 export const LANGUAGE_KEY = 'language';
 
 export function readLanguage(preferences?: Record<string, unknown>): LanguageChoice {
-  const raw = preferences?.[LANGUAGE_KEY];
-  return raw === 'ko' || raw === 'en' ? raw : 'system';
+  return languageChoice(preferences?.[LANGUAGE_KEY]);
+}
+
+/** 고른 언어로 여는 창 주소. 다시 불러온 창은 이 언어로 떠서 되풀이해 불러오지 않는다. */
+export function addressIn(choice: LanguageChoice, address: string): string {
+  const url = new URL(address);
+  url.searchParams.set(LANGUAGE_PARAM, choice);
+  return url.href;
 }
 
 /**
@@ -16,7 +22,7 @@ export function readLanguage(preferences?: Record<string, unknown>): LanguageCho
  */
 export function useLanguage(choice: LanguageChoice | undefined, active: boolean) {
   useEffect(() => {
-    if (!active || choice === undefined || !rememberChoice(choice)) return;
-    if (localeOf(choice, navigator.language) !== locale()) void saveAndReload().catch(() => undefined);
+    if (!active || choice === undefined || localeOf(choice, navigator.language) === locale()) return;
+    void saveAndReload(() => window.location.replace(addressIn(choice, window.location.href))).catch(() => undefined);
   }, [active, choice]);
 }

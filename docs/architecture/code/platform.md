@@ -3,6 +3,8 @@
 | 관심사 | 탐색 키 |
 |---|---|
 | 프로세스 역할·조합 | `desktop/main.cjs` → `app_context.cjs` (주 프로세스 / 고정 창 호스트) |
+| 시작 순서·기록 | `desktop/main.cjs` → `startup_trace.cjs`, `memoivy:opening` (PERF-003) |
+| Snap 실행본 준비·실행기 | `snap/hooks` → `snap/local/unpack-runtime`, `snap/local/launch` (ADR-0016) |
 | 창 수명·엔진 실행 | `desktop/window_manager.cjs`, `engine_runtime.cjs`, `engine_requests.cjs` |
 | 고정 창 호스트 (Wayland) | `desktop/pin_migration.cjs` → `pin_host_client.cjs` → `peer_channel.cjs` ↔ `pin_host_role.cjs` → `remote_engine.cjs` (NOTE-001) |
 | 최대화·전체 화면 규칙 | `desktop/window_expansion.cjs` (UI-001) |

@@ -1,12 +1,13 @@
 // 변경 영향 계산(SSoT): 바뀐 파일에서 돌릴 e2e 파일을 정한다. CI(e2e-plan)와 로컬(mise run test:affected)이 함께 쓴다(OPS-003).
 // 규칙에 없는 파일은 영향 범위를 모르므로 전체를 돌린다. 파일·규칙 수에 비례한다(O(파일×규칙)).
 
-import { existsSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 
 /** @typedef {{ scope: 'none' | 'some' | 'all', suites: string[], reason: string }} Impact */
 
 const NOTHING = [];
-const suite = (name) => `e2e/${name}.e2e.ts`;
+/** 지금 있는 e2e 파일. 파일을 나누거나 더해도 이름 앞부분(영역)으로 찾아 규칙을 고치지 않는다. */
+const currentSuites = () => readdirSync('e2e').filter((name) => name.endsWith('.e2e.ts')).map((name) => `e2e/${name}`);
 
 /** 위에서부터 처음 맞는 규칙 하나를 쓴다. 새 영역은 여기에 한 줄 더한다. */
 const RULES = [
@@ -18,28 +19,29 @@ const RULES = [
   [/^\.github\/(?!workflows\/ci\.yml$|actions\/setup\/)/, NOTHING],
   // e2e가 쓰는 실행 도구와 이 규칙 자체는 빼서 전체 실행으로 보낸다.
   [/^scripts\/(?!budget\.mjs$|e2e-plan\.mjs$|lib\/(time-budget|e2e-impact)\.mjs$)/, NOTHING],
-  // 화면 기능 → 그 기능을 조작하는 e2e.
-  [/^frontend\/features\/canvas\//, ['canvas_camera', 'canvas_cards'].map(suite)],
-  [/^frontend\/features\/editor\//, ['editing', 'desktop', 'canvas_cards'].map(suite)],
-  [/^frontend\/features\/(library|attachments)\//, ['editing', 'desktop'].map(suite)],
-  [/^frontend\/features\/(settings|help)\//, ['desktop'].map(suite)],
+  // 화면 기능 → 그 기능을 조작하는 e2e 영역(e2e/<영역>_*.e2e.ts).
+  [/^frontend\/features\/canvas\//, ['canvas']],
+  [/^frontend\/features\/editor\//, ['editing', 'desktop', 'canvas']],
+  [/^frontend\/features\/(library|attachments)\//, ['editing', 'desktop']],
+  [/^frontend\/features\/(settings|help)\//, ['desktop']],
 ];
 const E2E_SUITE = /^e2e\/[\w-]+\.e2e\.ts$/;
 
-/** 규칙이 가리키는 e2e 파일. 이름이 바뀌어 빈 실행이 되지 않도록 테스트가 실제 파일과 맞춘다. */
-export const referencedSuites = () => new Set(RULES.flatMap(([, suites]) => suites));
+/** 규칙이 가리키는 e2e 영역. 이름이 바뀌어 빈 실행이 되지 않도록 테스트가 실제 파일과 맞춘다. */
+export const referencedAreas = () => new Set(RULES.flatMap(([, areas]) => areas));
+export const suitesIn = (area, suites = currentSuites()) => suites.filter((file) => file.startsWith(`e2e/${area}_`));
 
 /** @returns {Impact} */
 export const everything = (reason) => ({ scope: 'all', suites: [], reason });
 
-/** @param {string[]} files @param {(file: string) => boolean} exists 지운 e2e 파일은 돌릴 수 없어 전체로 보낸다. @returns {Impact} */
-export function impactOf(files, exists = existsSync) {
+/** @param {string[]} files @param {string[]} existing 지금 있는 e2e 파일. 지운 파일은 돌릴 수 없어 전체로 보낸다. @returns {Impact} */
+export function impactOf(files, existing = currentSuites()) {
   const selected = new Set();
   for (const file of files) {
-    if (E2E_SUITE.test(file) && exists(file)) { selected.add(file); continue; }
+    if (E2E_SUITE.test(file) && existing.includes(file)) { selected.add(file); continue; }
     const rule = RULES.find(([pattern]) => pattern.test(file));
     if (!rule) return everything(`영향 범위를 모르는 변경: ${file}`);
-    for (const name of rule[1]) selected.add(name);
+    for (const area of rule[1]) for (const name of suitesIn(area, existing)) selected.add(name);
   }
   const suites = [...selected].sort();
   return suites.length
@@ -57,4 +59,15 @@ export function planRun({ event, ref, releasePending, files }) {
   if (!devPush && event !== 'pull_request') return everything('수동 실행 또는 출시');
   if (devPush && releasePending) return everything('출시 PR이 열려 있음');
   return files ? impactOf(files) : everything('비교할 통과 커밋을 찾지 못함');
+}
+
+/**
+ * 클라우드에서 Linux 검사까지 돌릴지. 소유자의 dev 푸시와 PR은 로컬 관문이 이미 맡는다.
+ * 봇·외부 기여자·출시 재검사처럼 로컬 관문을 거치지 않은 실행과, 모르는 실행은 모두 돌린다.
+ * @param {{ event: string, ref: string, author?: string, owner: string, localLinux?: boolean }} run localLinux: 수동 실행이 로컬 결과를 쓰겠다고 밝힘
+ */
+export function needsCloudLinux({ event, ref, author, owner, localLinux = false }) {
+  if (event === 'pull_request') return author !== owner;
+  if (event === 'push') return ref !== 'refs/heads/dev';
+  return !localLinux;
 }

@@ -1,0 +1,11 @@
+#!/bin/sh
+# 앱 실행기: 풀어 둔 사본이 있으면 그것으로, 없으면 snap 원본으로 띄운다(PERF-003, ADR-0016).
+app="$SNAP/app"
+unpacked="$SNAP_COMMON/runtime/$SNAP_REVISION"
+if [ -x "$unpacked/memoivy" ]; then
+  app="$unpacked"
+  # 앱이 끝날 때까지 잠금을 쥐어, 실행 중인 사본을 갱신 훅이 지우지 않게 한다.
+  exec 9<"$unpacked/memoivy"
+  flock --shared --nonblock 9 || :
+fi
+exec "$app/memoivy" --no-sandbox "$@"

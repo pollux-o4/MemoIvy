@@ -25,7 +25,19 @@ ipcRenderer.on('memoivy:flush', async (_event, token) => {
   } catch { /* The main process may be exiting after an acknowledged flush. */ }
 });
 
+const normalizeWindowState = (state) => ({
+  maximized: state?.maximized === true,
+  rounded: state?.rounded === true,
+  alwaysOnTop: state?.alwaysOnTop === true,
+});
+
+// 화면 코드를 읽는 동안 첫 데이터를 함께 받는다(PERF-003). 화면이 요청할 때 시작하면 그만큼 늦게 뜬다.
+const opening = ipcRenderer.invoke('memoivy:opening')
+  .then(({ snapshot, windowState }) => ({ snapshot, windowState: normalizeWindowState(windowState) }))
+  .catch(() => ({}));
+
 const bridge = Object.freeze({
+  opening: () => opening,
   request: (op, params = {}) => engineRequest('memoivy:request', op, params),
   subscribe(listener) {
     if (typeof listener !== 'function') throw new TypeError('Listener must be a function');
@@ -56,14 +68,9 @@ const bridge = Object.freeze({
   },
   onWindowState(listener) {
     if (typeof listener !== 'function') throw new TypeError('Listener must be a function');
-    const normalize = (state) => ({
-      maximized: state?.maximized === true,
-      rounded: state?.rounded === true,
-      alwaysOnTop: state?.alwaysOnTop === true,
-    });
-    const wrapped = (_event, state) => listener(normalize(state));
+    const wrapped = (_event, state) => listener(normalizeWindowState(state));
     ipcRenderer.on('memoivy:window-state', wrapped);
-    void ipcRenderer.invoke('memoivy:window-state').then((state) => listener(normalize(state))).catch(() => undefined);
+    void ipcRenderer.invoke('memoivy:window-state').then((state) => listener(normalizeWindowState(state))).catch(() => undefined);
     return () => ipcRenderer.removeListener('memoivy:window-state', wrapped);
   },
   onFlush(listener) {

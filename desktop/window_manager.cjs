@@ -300,7 +300,7 @@ function createWindowManager({
       approvedContents.delete(contents);
       if (windowByKey.get(key) === win) windowByKey.delete(key);
     });
-    const target = rendererTarget(kind, id);
+    const target = rendererTarget(kind, id, getSnapshot()?.preferences?.language);
     const load = isPackaged ? win.loadURL(target) : win.loadURL(target).catch((error) => {
       console.error('Could not load the development renderer:', error.message);
       broadcast({ version: 1, event: 'error', error: { code: 'RENDERER_UNAVAILABLE', message: 'Start the frontend development server on 127.0.0.1:5173.' } });

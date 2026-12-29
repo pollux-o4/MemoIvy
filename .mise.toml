@@ -50,12 +50,19 @@ run = "gitleaks git --redact --no-banner"
 description = "커밋 형식·비밀정보·푸시 전 검증(verify) Git 훅 활성화"
 run = "git config --local core.hooksPath .githooks"
 
-[tasks.check]
-description = "SQLite 엔진 포맷·테스트·정적 검사"
+[tasks."check:commits"]
+description = "커밋 메시지 규칙"
+run = "node scripts/commit-policy.mjs --range origin/main..HEAD"
+
+[tasks."check:types"]
+description = "화면 타입"
+run = "npm run typecheck"
+
+[tasks."check:engine"]
+description = "SQLite 엔진 포맷·정적 검사·미사용 crate"
 run = [
     "cargo fmt --manifest-path engine/Cargo.toml --check",
-    "mise run test:engine",
-    "cargo clippy --manifest-path engine/Cargo.toml --locked -- -D warnings",
+    "cargo clippy --manifest-path engine/Cargo.toml --locked -- -D warnings -D unused-crate-dependencies",
 ]
 
 [tasks."test:engine"]
@@ -75,20 +82,30 @@ depends = ["setup:browsers"]
 description = "화면 순수 로직 단위 테스트 (Vitest, 2분 경고·5분 중단)"
 run = "node scripts/budget.mjs test:web -- npm run test:unit"
 
+[tasks."build:stories"]
+hide = true
+description = "Storybook 정적 빌드 준비(입력이 바뀌었을 때만). 쓰는 검사들이 동시에 빌드하지 않게 먼저 한 번 돈다"
+run = "node scripts/build-stories.mjs"
+
 [tasks."test:stories"]
-depends = ["setup:browsers"]
+depends = ["setup:browsers", "build:stories"]
 description = "Storybook 상호작용·접근성 (입력이 바뀌었을 때만 정적 빌드 후 검사, 2분 경고·5분 중단, 실행 중인 Storybook 불필요)"
 run = "node scripts/budget.mjs test:stories -- npm run test:stories"
 
 [tasks."test:perf"]
-depends = ["setup:browsers"]
+depends = ["setup:browsers", "build:stories"]
 description = "캔버스 조작 부드러움 (카드 200장: 이동·확대·드래그·가지 초점 프레임 예산, 헤드리스)"
 run = "node scripts/budget.mjs test:perf -- npm run test:perf"
 
 [tasks."test:memory"]
-depends = ["setup:browsers"]
+depends = ["setup:browsers", "build:stories"]
 description = "큰 캔버스 화면 전환·드래그 50회 후 GC 힙 회복 검사 (헤드리스)"
 run = "node scripts/budget.mjs test:memory -- npm run test:memory"
+
+[tasks."test:startup"]
+description = "배포본 콜드·웜 시작 및 메모리 회수 뒤 복귀 시간 검사 (가상 X 화면)"
+env = { MEMOIVY_HEADLESS = "1" }
+run = "node scripts/budget.mjs test:startup -- env -u WAYLAND_DISPLAY xvfb-run -a npm run test:startup --"
 
 [tasks."test:e2e"]
 depends = ["setup:browsers"]
@@ -104,18 +121,26 @@ run = "node scripts/e2e-plan.mjs --run"
 
 [tasks."check:web"]
 description = "웹·데스크톱 정적 점검: 린트, 미사용 코드, 모듈 경계, 중복"
-run = ["npm run lint", "npm run check:unused", "npm run check:deps", "npm run check:dupes", "scripts/optional-tool.sh cargo-machete cargo machete engine"]
+run = ["npm run lint", "npm run check:unused", "npm run check:deps", "npm run check:dupes"]
 
+# 관문은 의존 목록만 갖는다. mise가 동시에 돌리고 하나가 실패하면 나머지를 멈춘다. 시간은 가장 긴 검사가 정한다.
 [tasks.verify]
-description = "병합 관문 정적·단위 검증. CI 정적 점검과 pre-push 훅이 같은 정의를 쓴다(SSoT)"
-run = [
-    "node scripts/commit-policy.mjs --range origin/main..HEAD",
-    "mise run check",
-    "mise run check:web",
-    "npm run typecheck",
-    "mise run test:web",
-    "mise run test:desktop",
-]
+description = "병합 관문 정적·단위 검증. CI와 로컬 관문이 같은 정의를 쓴다(SSoT)"
+depends = ["check:commits", "check:types", "check:engine", "check:web", "test:engine", "test:web", "test:desktop"]
+
+[tasks."gate:push"]
+hide = true
+description = "푸시 관문의 검사 목록(scripts/gate.mjs가 실행)"
+depends = ["verify", "check:secrets", "test:affected"]
+
+[tasks."gate:full"]
+hide = true
+description = "출시 관문의 검사 목록(scripts/gate.mjs가 실행)"
+depends = ["verify", "check:secrets", "test:e2e", "test:stories", "test:memory"]
+
+[tasks.gate]
+description = "로컬 전체 검사(목표 2분). 같은 코드는 다시 검사하지 않는다. 출시 전에는 -- --publish로 결과를 GitHub에 남긴다"
+run = "node scripts/gate.mjs full"
 
 [tasks.proto]
 description = "prototypes/ 정적 서버(공용): http://127.0.0.1:8790/<폴더>/"
