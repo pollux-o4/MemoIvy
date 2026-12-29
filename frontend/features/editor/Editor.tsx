@@ -16,6 +16,7 @@ import { activeFormats, FORMAT_COMMANDS } from '../../shared/markdown/surface/fo
 import { type FormatId, LINE_FORMATS } from '../../shared/markdown/format_commands';
 import type { EditorState } from '@codemirror/state';
 import { LineFormatBar } from './LineFormatBar';
+import { t } from '../../shared/i18n';
 
 export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: string; onClose: () => void }) {
   const note = store.notes.find((item) => item.id === noteId);
@@ -55,7 +56,7 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
   const hasLinks = note && (note.canvas.next.length > 0 || store.notes.some((item) => item.canvas.next.includes(note.id)));
 
   const { alwaysOnTop } = useWindowState(store.bridge);
-  if (!note) return <div className="editor-screen"><div className="editor-topbar"><button className="icon-button" onClick={onClose}><Icon name="close"/></button><span>메모를 찾을 수 없습니다</span></div></div>;
+  if (!note) return <div className="editor-screen"><div className="editor-topbar"><button className="icon-button" onClick={onClose}><Icon name="close"/></button><span>{t('note.missing')}</span></div></div>;
 
   const accent = noteColor(note.color).accent;
   return <div className={`editor-screen note-${note.color}${alwaysOnTop ? ' is-pinned' : ''}`} style={{ '--note-accent': accent, '--markdown-code-tint': accent } as CSSProperties}>
@@ -81,21 +82,21 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
     </EditorContent>
     <footer className={`editor-status${draft.error ? ' save-error' : ''}`}>
       {draft.error ? <>
-        <span role="alert">{draft.conflict ? draft.error : `저장하지 못했어요. ${draft.error}`}</span>
+        <span role="alert">{draft.conflict ? draft.error : t('save.failed', { error: draft.error ?? '' })}</span>
         {draft.conflict ? <>
-          <button className="primary" title="다른 창에서 고친 내용은 사라집니다" onClick={() => void draft.overwriteDraft()}>여기 쓴 내용 남기기</button>
-          <button title="이 창에서 고친 내용은 사라집니다" onClick={draft.useRemoteVersion}>다른 창 내용으로 바꾸기</button>
-        </> : <button className="primary" onClick={() => void draft.save()}>다시 시도</button>}
+          <button className="primary" title={t('conflict.keepMineHint')} onClick={() => void draft.overwriteDraft()}>{t('conflict.keepMine')}</button>
+          <button title={t('conflict.useTheirsHint')} onClick={draft.useRemoteVersion}>{t('conflict.useTheirs')}</button>
+        </> : <button className="primary" onClick={() => void draft.save()}>{t('common.retry')}</button>}
       </> : <>
         <span key={saveLabel} className="save-label">{saveLabel}</span>
         <LineFormatBar active={lineFormats} onFormat={applyFormat}/>
       </>}
     </footer>
-    {viewingImage && assetUrls[viewingImage] && <ImageViewer src={assetUrls[viewingImage]} alt={store.assets.find((asset) => asset.id === viewingImage)?.name ?? '이미지'} onClose={() => setViewingImage(null)}/>}
+    {viewingImage && assetUrls[viewingImage] && <ImageViewer src={assetUrls[viewingImage]} alt={store.assets.find((asset) => asset.id === viewingImage)?.name ?? t('image.alt')} onClose={() => setViewingImage(null)}/>}
     {deleteConfirm && <ConfirmDialog
-      question="이 메모를 삭제할까요?"
-      detail={hasLinks ? '삭제한 메모는 복구할 수 없습니다. 내용과 연결이 모두 사라져요.' : '삭제한 메모는 복구할 수 없습니다.'}
-      acceptLabel="삭제"
+      question={t('delete.noteQuestion')}
+      detail={hasLinks ? t('delete.noteDetailLinks') : t('delete.noteDetail')}
+      acceptLabel={t('common.delete')}
       onCancel={() => setDeleteConfirm(false)}
       onAccept={() => void deleteNote()}
     />}

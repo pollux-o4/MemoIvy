@@ -1,5 +1,6 @@
 import type { IconName } from '../../../shared/Icon';
 import { OPEN_COMMANDS } from '../../../shared/shortcuts';
+import { t } from '../../../shared/i18n';
 
 /** 카드를 여는 동작 한 가지. 카드 메뉴·인스펙터가 이 목록 하나로 이름·아이콘·단축키를 그린다. */
 export type OpenActionId = 'open' | 'openAsNote';
@@ -22,7 +23,7 @@ const PROJECT_AS_NOTE: OpenAction = { id: 'openAsNote', icon: 'note', label: OPE
 export const openActions = (project: boolean): readonly OpenAction[] => project ? [ENTER_PROJECT, PROJECT_AS_NOTE] : [OPEN_NOTE];
 
 /** 툴팁 표기: 이름 · 누르는 방법. 카드 머리·인스펙터가 같은 문장을 쓴다. */
-export const openActionTitle = (action: OpenAction) => `${action.label} · ${action.doubleClick ? `두 번 누르기 또는 ${action.shortcut}` : action.shortcut}`;
+export const openActionTitle = (action: OpenAction) => `${action.label} · ${action.doubleClick ? t('open.doubleClickOr', { shortcut: action.shortcut }) : action.shortcut}`;
 
 /** 단축키 칩 표기: Shift는 ⇧ 기호로 줄인다. */
 export const keyCap = (shortcut: string) => shortcut.replace(/^Shift\+/, '⇧ ');

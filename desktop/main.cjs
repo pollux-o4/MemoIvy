@@ -6,6 +6,7 @@ const { app, BrowserWindow, dialog, ipcMain, shell, session, nativeTheme, Menu }
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
 const windowKinds = require('./window_kinds.json');
 const { createAppContext } = require('./app_context.cjs');
 const { windowFrame } = require('./window_chrome.cjs');
@@ -13,23 +14,34 @@ const { isSafeExternal, openExternal } = require('./external_links.cjs');
 const { createEngineRuntime } = require('./engine_runtime.cjs');
 const { createWindowManager } = require('./window_manager.cjs');
 const { installIpc } = require('./ipc_router.cjs');
-const { displayServer } = require('./display_server.cjs');
+const { displayServer, toolkitTheme } = require('./display_server.cjs');
+const { OPENING_PATIENCE_MS } = require('./timeouts.cjs');
 const { missingSwitches, toArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
 const { createPinHostClient } = require('./pin_host_client.cjs');
 const { createHostPinning } = require('./pin_migration.cjs');
 const { runPinHost } = require('./pin_host_role.cjs');
 const { runEngineRequest, runLegacyImport } = require('./engine_requests.cjs');
 const { validateWindowTarget, isId } = require('./ipc_validation.cjs');
+const { createStartupTrace } = require('./startup_trace.cjs');
 
 const PIN_HOST_ROLE = '--memoivy-role=pin-host';
 const isPinHost = process.argv.includes(PIN_HOST_ROLE);
 const preloadPath = path.join(__dirname, 'preload.cjs');
+
+const trace = createStartupTrace({ app, launchedAt: isPinHost ? undefined : process.env.MEMOIVY_STARTUP_TRACE });
+trace.mark('main');
 
 app.setName('MemoIvy');
 if (process.platform === 'win32') app.setAppUserModelId('io.github.pollux_o4.MemoIvy');
 if (process.platform === 'linux') {
   app.setDesktopName('io.github.pollux_o4.MemoIvy.desktop');
   app.commandLine.appendSwitch('class', 'io.github.pollux_o4.MemoIvy');
+}
+const gtkTheme = toolkitTheme(process.platform, process.env);
+if (gtkTheme) {
+  process.env.GTK_THEME = gtkTheme; // GTK가 켜지기 전에만 효력이 있다.
+  // 첫 창이 뜨면 거둔다. 남겨 두면 앱이 여는 브라우저 같은 다른 프로그램까지 이 테마로 뜬다.
+  app.once('browser-window-created', (_event, win) => win.once('show', () => { delete process.env.GTK_THEME; }));
 }
 const display = displayServer(process.platform, process.env);
 // 시작 전에만 유효한 스위치가 빠졌으면 붙여서 한 번 재실행한다(창·단일 인스턴스 잠금 전). 호스트는 주 프로세스가 스위치를 붙여 띄운다.
@@ -132,8 +144,12 @@ function runPrimary() {
     }
   }
 
+  // 엔진은 Chromium 준비를 기다릴 이유가 없다. 먼저 띄워 창이 열릴 때 데이터가 준비돼 있게 한다(PERF-003).
+  const engineReady = engineRuntime.launch().then(() => trace.mark('snapshot')).catch(engineRuntime.setFailure);
+
   app.on('second-instance', () => windowManager.focusPrimary());
   app.whenReady().then(async () => {
+    trace.mark('ready');
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
     context.configureCsp(session);
     installIpc({
@@ -144,8 +160,8 @@ function runPrimary() {
       windowManager,
       openExternal: (url) => openExternal(url, (target) => shell.openExternal(target)),
     });
+    await Promise.race([engineReady, delay(OPENING_PATIENCE_MS)]);
     windowManager.createWindow('library');
-    void engineRuntime.launch().catch(engineRuntime.setFailure);
     app.on('activate', () => { if (!windowManager.hasWindows()) windowManager.createWindow('library'); });
   }).catch((error) => {
     console.error('MemoIvy startup failed:', error);

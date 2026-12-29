@@ -8,4 +8,7 @@ const PEER_REQUEST_TIMEOUT_MS = ENGINE_REQUEST_TIMEOUT_MS + 5_000;
 /** 창 닫기·종료 전 렌더러 초안 저장. 진행 중 쓰기와 최신 쓰기(저장 큐 최대 2건)가 각각 엔진 대기를 다 쓸 수 있다. */
 const RENDERER_FLUSH_TIMEOUT_MS = 2 * PEER_REQUEST_TIMEOUT_MS + 5_000;
 
-module.exports = { ENGINE_REQUEST_TIMEOUT_MS, PEER_REQUEST_TIMEOUT_MS, RENDERER_FLUSH_TIMEOUT_MS };
+/** 첫 창이 첫 스냅숏을 기다리는 한도(PERF-003). 보통은 이미 와 있고, 엔진이 늦으면 창 틀을 먼저 띄운다. */
+const OPENING_PATIENCE_MS = 60;
+
+module.exports = { OPENING_PATIENCE_MS, ENGINE_REQUEST_TIMEOUT_MS, PEER_REQUEST_TIMEOUT_MS, RENDERER_FLUSH_TIMEOUT_MS };

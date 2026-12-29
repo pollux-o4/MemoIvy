@@ -85,6 +85,11 @@ test('engine transport correlates a protocol response and terminates on process 
   assert.equal(stopped.killed, true);
 });
 
+test('IPC boundary accepts the language preference and rejects unknown languages', () => {
+  validateRequest('preference', { baseRevision: 0, key: 'language', value: 'en' });
+  assert.throws(() => validateRequest('preference', { baseRevision: 0, key: 'language', value: 'ja' }), /language/);
+});
+
 test('IPC boundary accepts the canvas link style preference and rejects unknown shapes', () => {
   validateRequest('preference', { baseRevision: 0, key: 'canvasLinkStyle', value: 'orthogonal' });
   assert.throws(() => validateRequest('preference', { baseRevision: 0, key: 'canvasLinkStyle', value: 'zigzag' }), /canvasLinkStyle/);

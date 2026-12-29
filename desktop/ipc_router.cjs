@@ -2,7 +2,7 @@
 
 const defaultFs = require('node:fs');
 const { validateWindowTarget, isId } = require('./ipc_validation.cjs');
-const { runEngineRequest, runLegacyImport, toEnvelope } = require('./engine_requests.cjs');
+const { runEngineRequest, openingSnapshot, runLegacyImport, toEnvelope } = require('./engine_requests.cjs');
 const { toggleExpanded } = require('./window_expansion.cjs');
 
 /**
@@ -24,6 +24,13 @@ function installIpc({
       if (error.code === 'INVALID_REQUEST') throw error;
       return toEnvelope(error);
     }
+  });
+
+  // 첫 그리기에 필요한 것을 한 번에 넘긴다. 데이터가 없어도 창 상태는 알려 틀이 제 모양으로 그려진다.
+  ipcMain.handle('memoivy:opening', async (event) => {
+    const win = windowManager.assertSender(event);
+    const snapshot = await openingSnapshot(engineRuntime).catch(() => undefined);
+    return { snapshot, windowState: windowManager.windowState(win) };
   });
 
   ipcMain.handle('memoivy:flush-ack', (event, token, response) => {

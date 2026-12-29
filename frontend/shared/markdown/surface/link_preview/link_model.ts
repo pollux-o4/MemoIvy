@@ -1,3 +1,4 @@
+import { t } from '../../../i18n';
 /** 링크 미리보기의 순수 규칙: 커서 위치의 링크 찾기와 표시 정보. */
 export type LinkTarget = { from: number; to: number; url: string; label: string };
 
@@ -56,7 +57,7 @@ export function linkInfo(url: string, label: string) {
   }
   const named = label.trim() !== '' && label !== url;
   const warning = !mail && !target.toLowerCase().startsWith('https://')
-    ? '보안 연결이 아닌 주소입니다. 열기 전에 주소를 확인하세요.'
+    ? t('link.insecure')
     : '';
   const initial = host.replace(/^www\./i, '').charAt(0).toLocaleUpperCase() || '?';
   return { host, rest, mail, named, title: named ? label.trim() : host, address: named ? `${host}${rest}` : rest, badge: mail ? '@' : initial, warning };

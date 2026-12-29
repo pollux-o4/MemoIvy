@@ -10,6 +10,7 @@ import { useAssetUrls } from '../../shared/useAssetUrls';
 import { ConfirmDialog } from '../../shared/ConfirmDialog';
 import { daysAgo, readableBytes, reference, usersByAsset } from './files_model';
 import './files.css';
+import { t } from '../../shared/i18n';
 
 export function Files({ store, onClose, onOpenNote, initialTab = 'used' }: { store: MemoStore; onClose: () => void; onOpenNote: (id: string) => void; initialTab?: 'used' | 'unused' }) {
   const [tab, setTab] = useState<'used' | 'unused'>(initialTab);
@@ -44,7 +45,7 @@ export function Files({ store, onClose, onOpenNote, initialTab = 'used' }: { sto
   useEffect(() => { if (!confirm) confirmTrigger.current?.focus(); }, [confirm]);
 
   const removeOne = async (asset: Asset) => {
-    try { await store.request('deleteAsset', { id: asset.id }); setSelected(null); setMessage('파일을 삭제했어요.'); }
+    try { await store.request('deleteAsset', { id: asset.id }); setSelected(null); setMessage(t('files.deleted')); }
     catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
     setConfirm(null);
   };
@@ -53,7 +54,7 @@ export function Files({ store, onClose, onOpenNote, initialTab = 'used' }: { sto
       try { await store.request('deleteAsset', { id: asset.id }); }
       catch (error) { setMessage(error instanceof Error ? error.message : String(error)); setConfirm(null); return; }
     }
-    setMessage('사용하지 않는 파일을 모두 삭제했어요.');
+    setMessage(t('files.deletedUnused'));
     setConfirm(null);
     setSelected(null);
   };
@@ -74,46 +75,46 @@ export function Files({ store, onClose, onOpenNote, initialTab = 'used' }: { sto
     gridRef.current?.querySelectorAll<HTMLButtonElement>('.asset-tile')[target]?.focus();
   };
   const copyReference = async (asset: Asset) => {
-    try { await navigator.clipboard?.writeText(reference(asset)); setMessage('복사했어요. 메모에 붙여 넣으세요.'); }
+    try { await navigator.clipboard?.writeText(reference(asset)); setMessage(t('files.copied')); }
     catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
   };
 
   return <div className="files-screen">
-    <WindowHeader className="files-header" title={<h1 className="files-title">파일</h1>} bridge={store.bridge} onClose={onClose}/>
+    <WindowHeader className="files-header" title={<h1 className="files-title">{t('files.title')}</h1>} bridge={store.bridge} onClose={onClose}/>
     <div className="files-toolbar">
-      <div className="segmented view-tabs" role="group" aria-label="파일 보기"><button type="button" aria-pressed={tab === 'used'} className={tab === 'used' ? 'selected' : ''} onClick={() => { setSelected(null); setTab('used'); }}>사용 중 <b>{used.length}</b></button><button type="button" aria-pressed={tab === 'unused'} className={tab === 'unused' ? 'selected' : ''} onClick={() => { setSelected(null); setTab('unused'); }}>사용 안 함 <b>{unused.length}</b></button></div>
-      {tab === 'unused' && <><label className="toggle-row" title="사용 안 함이 된 지 30일 지난 파일을 앱을 열 때 지워요"><input type="checkbox" checked={autoPrune} onChange={(event) => void setAutoPruneValue(event.target.checked)}/><span className="toggle-slider"/><span>30일 지난 항목 자동 정리</span></label>{unused.length > 0 && <button className="danger-quiet" onClick={(event) => { confirmTrigger.current = event.currentTarget; setConfirm('all'); }}>사용 안 함 모두 삭제…</button>}</>}
+      <div className="segmented view-tabs" role="group" aria-label={t('files.view')}><button type="button" aria-pressed={tab === 'used'} className={tab === 'used' ? 'selected' : ''} onClick={() => { setSelected(null); setTab('used'); }}>{t('files.used')} <b>{used.length}</b></button><button type="button" aria-pressed={tab === 'unused'} className={tab === 'unused' ? 'selected' : ''} onClick={() => { setSelected(null); setTab('unused'); }}>{t('files.unused')} <b>{unused.length}</b></button></div>
+      {tab === 'unused' && <><label className="toggle-row" title={t('files.autoPruneHint')}><input type="checkbox" checked={autoPrune} onChange={(event) => void setAutoPruneValue(event.target.checked)}/><span className="toggle-slider"/><span>{t('files.autoPrune')}</span></label>{unused.length > 0 && <button className="danger-quiet" onClick={(event) => { confirmTrigger.current = event.currentTarget; setConfirm('all'); }}>{t('files.deleteAllUnused')}</button>}</>}
     </div>
     <div className="files-layout">
-      <section ref={gridRef} className="asset-grid" aria-label={tab === 'used' ? '사용 중인 파일' : '사용하지 않는 파일'}>
+      <section ref={gridRef} className="asset-grid" aria-label={tab === 'used' ? t('files.usedFiles') : t('files.unusedFiles')}>
         {visible.map((asset, index) => <button key={asset.id} type="button" tabIndex={asset.id === active?.id ? 0 : -1} className={`asset-tile${asset.id === active?.id ? ' selected' : ''}`} onClick={() => setSelected(asset.id)} onKeyDown={(event) => moveGridFocus(event, index)} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', reference(asset))} title={`${asset.name} · ${readableBytes(asset.bytes)}`} aria-label={asset.name}>
           <span className="asset-thumb">{urls[asset.id] ? <img src={urls[asset.id]} alt=""/> : <Icon name="file" size={26}/>}</span>
         </button>)}
-        {visible.length === 0 && <div className="files-empty">{tab === 'used' ? '메모에 스크린샷을 붙여 넣거나 이미지 파일을 끌어 놓으면 여기에 모여요.' : '메모에서 뺀 이미지가 여기에 남아요. 다시 쓰려면 메모로 끌어 놓으세요.'}</div>}
+        {visible.length === 0 && <div className="files-empty">{tab === 'used' ? t('files.emptyUsed') : t('files.emptyUnused')}</div>}
       </section>
       {active && <aside key={active.id} className="asset-detail">
-        <div className="asset-preview">{urls[active.id] ? <img src={urls[active.id]} alt={active.name}/> : <div className="asset-placeholder"><Icon name="file" size={38}/><span>미리보기를 불러올 수 없습니다</span></div>}</div>
+        <div className="asset-preview">{urls[active.id] ? <img src={urls[active.id]} alt={active.name}/> : <div className="asset-placeholder"><Icon name="file" size={38}/><span>{t('files.previewFailed')}</span></div>}</div>
         <div className="asset-info">
-          <p className="asset-meta">{readableBytes(active.bytes)} · {daysAgo(active.added)} 추가</p>
-          <h2>{active.usedBy.length ? '사용 중인 메모' : active.unusedSince ? `마지막 사용 · ${daysAgo(active.unusedSince)}` : '마지막 사용'}</h2>
+          <p className="asset-meta">{readableBytes(active.bytes)} · {t('files.added', { when: daysAgo(active.added) })}</p>
+          <h2>{active.usedBy.length ? t('files.usedBy') : active.unusedSince ? `${t('files.lastUsed')} · ${daysAgo(active.unusedSince)}` : t('files.lastUsed')}</h2>
           <div className="asset-notes">{active.usedBy.length ? active.usedBy.map((id) => {
             const note = noteById.get(id);
             return note && <button key={id} title={titleOf(note)} onClick={() => onOpenNote(id)}>{titleOf(note)}</button>;
-          }) : lastNote ? lastNoteItem ? <button title={titleOf(lastNoteItem)} onClick={() => onOpenNote(lastNote)}>{titleOf(lastNoteItem)}</button> : <span>삭제된 메모</span> : <span>쓰인 적 없음</span>}</div>
+          }) : lastNote ? lastNoteItem ? <button title={titleOf(lastNoteItem)} onClick={() => onOpenNote(lastNote)}>{titleOf(lastNoteItem)}</button> : <span>{t('files.deletedNote')}</span> : <span>{t('files.neverUsed')}</span>}</div>
           <div className="asset-actions">
-            <button title="크게 보기" onClick={openViewer}><Icon name="expand" size={16}/> 크게 보기</button>
-            <button title="메모에 붙여 넣으면 같은 파일을 다시 써요" onClick={() => void copyReference(active)}><Icon name="copy" size={16}/> 참조 복사</button>
-            {!active.usedBy.length && <button className="asset-delete" onClick={(event) => { confirmTrigger.current = event.currentTarget; setConfirm('one'); }}><Icon name="trash" size={16}/> 삭제…</button>}
+            <button title={t('image.enlarge')} onClick={openViewer}><Icon name="expand" size={16}/> {t('image.enlarge')}</button>
+            <button title={t('files.copyReferenceHint')} onClick={() => void copyReference(active)}><Icon name="copy" size={16}/> {t('files.copyReference')}</button>
+            {!active.usedBy.length && <button className="asset-delete" onClick={(event) => { confirmTrigger.current = event.currentTarget; setConfirm('one'); }}><Icon name="trash" size={16}/> {t('common.deleteEllipsis')}</button>}
           </div>
         </div>
       </aside>}
     </div>
-    {message && <div className="toast" role="status">{message}<button aria-label="닫기" onClick={() => setMessage(null)}><Icon name="close" size={15}/></button></div>}
+    {message && <div className="toast" role="status">{message}<button aria-label={t('common.close')} onClick={() => setMessage(null)}><Icon name="close" size={15}/></button></div>}
     {viewing && active && urls[active.id] && <ImageViewer src={urls[active.id]} alt={active.name} onClose={() => setViewing(false)}/>}
     {confirm && <ConfirmDialog
-      question={confirm === 'one' ? '이 파일을 삭제할까요?' : `사용 안 함 파일 ${unused.length}개를 삭제할까요?`}
-      detail={confirm === 'one' ? '삭제한 파일은 복구할 수 없어요.' : '삭제한 파일은 복구할 수 없어요. 메모에서 쓰고 있는 파일은 지우지 않아요.'}
-      acceptLabel="삭제"
+      question={confirm === 'one' ? t('files.deleteOne') : t('files.deleteUnused', { count: unused.length })}
+      detail={confirm === 'one' ? t('files.deleteDetail') : t('files.deleteUnusedDetail')}
+      acceptLabel={t('common.delete')}
       onCancel={() => setConfirm(null)}
       onAccept={() => confirm === 'one' && active ? void removeOne(active) : void removeAll()}
     />}

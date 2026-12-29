@@ -14,6 +14,7 @@ import { CardPreview } from './card/CardPreview';
 import { LinkHandle } from './card/LinkHandle';
 import { ProjectFan } from './card/ProjectFan';
 import { CardSummary } from './card/CardSummary';
+import { t } from '../../../shared/i18n';
 
 /** 카드가 부모에게 알리는 동작. Canvas가 한 번 만든 고정 객체라 카드 memo를 깨지 않는다. */
 export interface CardActions {
@@ -49,7 +50,7 @@ export const CanvasCard = memo(function CanvasCard({ note, position, selected, d
   return <>
     <article className={`canvas-note${state}`} style={{ left: position.x, top: position.y, '--card-tone': tone, '--preview-extra': `${grow}px` } as CSSProperties}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: 카드는 키보드로 선택·열기(Enter)·삭제하는 캔버스 항목이라 포커스를 받아야 한다.
-      data-note-id={note.id} onPointerDown={beginDrag} onPointerLeave={() => actions.pointerLeave(note.id)} onDoubleClick={() => actions.open(note)} onContextMenu={(event) => actions.contextMenu(event, note.id)} tabIndex={0} aria-label={`${title} 카드`}>
+      data-note-id={note.id} onPointerDown={beginDrag} onPointerLeave={() => actions.pointerLeave(note.id)} onDoubleClick={() => actions.open(note)} onContextMenu={(event) => actions.contextMenu(event, note.id)} tabIndex={0} aria-label={t('card.label', { title })}>
       <CardHeader title={title} marker={preview.title} project={project} done={note.canvas.done} onEnter={() => actions.open(note)} onToggleDone={() => actions.toggleDone(note.id)}/>
       <CardPreview id={`card-preview-${note.id}`} label={title} rows={preview.rows} empty={!note.text.trim()} onGrow={setGrow} onToggleTask={(line) => actions.toggleTask(note, line)}/>
       {(project || tasks.total > 0 || note.canvas.next.length > 0) && <footer className="canvas-card-footer">

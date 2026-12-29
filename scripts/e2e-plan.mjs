@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // 돌릴 e2e를 정한다(OPS-003).
-//   CI: node scripts/e2e-plan.mjs            결과를 GITHUB_OUTPUT(scope·suites)에 쓴다.
+//   CI: node scripts/e2e-plan.mjs            결과를 GITHUB_OUTPUT(scope·linux·jobs)에 쓴다.
 //   로컬: node scripts/e2e-plan.mjs --run     origin/dev 이후 변경(커밋 전 포함)에 맞는 e2e를 돌린다.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { impactOf, planRun } from './lib/e2e-impact.mjs';
+import { cloudJobs, impactOf, needsCloudLinux, planRun } from './lib/e2e-impact.mjs';
 import { gh, hasCommit } from './lib/release-pr.mjs';
 
 const CI_PASSED_RUNS = 30;
@@ -37,7 +37,8 @@ function ciPlan(env) {
   const { GITHUB_EVENT_NAME: event, GITHUB_REF: ref, GITHUB_REPOSITORY: repo } = env;
   const releasePending = attempt(() => gh(`repos/${repo}/pulls?state=open&base=main&head=${repo.split('/')[0]}:dev`).length > 0, true);
   const files = attempt(() => { const base = BASES[event]?.(env); return base ? changedSince(base) : null; }, null);
-  return planRun({ event, ref, releasePending, files });
+  const linux = needsCloudLinux({ event, ref, author: env.PR_AUTHOR, owner: repo.split('/')[0], localLinux: env.LOCAL_LINUX === 'true' });
+  return { ...planRun({ event, ref, releasePending, files }), linux };
 }
 
 function localPlan() {
@@ -47,6 +48,7 @@ function localPlan() {
 
 const local = process.argv.includes('--run');
 const plan = local ? localPlan() : ciPlan(process.env);
+if (!local) console.log(`Linux 검사: ${plan.linux ? '클라우드' : '로컬 관문'}`);
 console.log(`e2e ${plan.scope}: ${plan.reason}${plan.suites.length ? `\n${plan.suites.join('\n')}` : ''}`);
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `scope=${plan.scope}\nsuites=${plan.suites.join(' ')}\n`);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `scope=${plan.scope}\nlinux=${plan.linux}\njobs=${JSON.stringify(cloudJobs(plan))}\n`);
 if (local && plan.scope !== 'none') process.exit(spawnSync('mise', ['run', 'test:e2e', '--', ...plan.suites], { stdio: 'inherit' }).status ?? 1);

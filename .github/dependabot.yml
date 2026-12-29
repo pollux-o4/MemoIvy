@@ -15,6 +15,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    ignore:
+      # @storybook/test-runner가 Storybook 11을 지원할 때까지 10에 머문다(스토리 상호작용·접근성 검사 유지).
+      - dependency-name: storybook
+        update-types: [version-update:semver-major]
+      - dependency-name: "@storybook/react-vite"
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]

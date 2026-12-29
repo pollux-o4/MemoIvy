@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../Icon';
 import { useMenu } from './useMenu';
 import { usePresence } from './usePresence';
 import './morph-menu.css';
+import { t } from '../i18n';
 
 const MOTION_MS = 280;
 
@@ -32,6 +33,6 @@ export function MorphMenu({ label, title, tone = 'accent', trigger, choices, dis
         {choices.map((choice) => <button key={choice.key} className="menu-row" role="menuitem" disabled={disabled || choice.disabled} title={choice.title} onClick={() => choose(choice)}><Icon name={choice.icon} size={18}/><span>{choice.label}</span></button>)}
       </div>
     </div>}
-    <button ref={triggerRef} className={`morph-trigger ${tone === 'accent' ? 'primary-button' : 'icon-button'}`} aria-haspopup="menu" aria-expanded={presence.open} aria-label={presence.open ? `${label} 닫기` : tone === 'quiet' ? label : undefined} title={title} disabled={disabled} onClick={() => presence.open ? presence.hide() : open()}>{trigger(presence.open)}</button>
+    <button ref={triggerRef} className={`morph-trigger ${tone === 'accent' ? 'primary-button' : 'icon-button'}`} aria-haspopup="menu" aria-expanded={presence.open} aria-label={presence.open ? t('menu.close', { label }) : tone === 'quiet' ? label : undefined} title={title} disabled={disabled} onClick={() => presence.open ? presence.hide() : open()}>{trigger(presence.open)}</button>
   </div>;
 }

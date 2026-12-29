@@ -1,13 +1,14 @@
 import type { CanvasNode, Note } from './engine_contract';
+import { t } from './i18n';
 
 
 /** 메모 색 이름의 단일 출처. 실제 색값은 tokens.css의 --note-* / --dot-* 가 가진다. */
 const NOTE_PALETTE = {
-  yellow: { label: '노랑', tone: 'var(--note-yellow)', accent: 'var(--dot-yellow)' },
-  pink: { label: '분홍', tone: 'var(--note-pink)', accent: 'var(--dot-pink)' },
-  blue: { label: '파랑', tone: 'var(--note-blue)', accent: 'var(--dot-blue)' },
-  green: { label: '초록', tone: 'var(--note-green)', accent: 'var(--dot-green)' },
-  purple: { label: '보라', tone: 'var(--note-purple)', accent: 'var(--dot-purple)' },
+  yellow: { label: t('color.yellow'), tone: 'var(--note-yellow)', accent: 'var(--dot-yellow)' },
+  pink: { label: t('color.pink'), tone: 'var(--note-pink)', accent: 'var(--dot-pink)' },
+  blue: { label: t('color.blue'), tone: 'var(--note-blue)', accent: 'var(--dot-blue)' },
+  green: { label: t('color.green'), tone: 'var(--note-green)', accent: 'var(--dot-green)' },
+  purple: { label: t('color.purple'), tone: 'var(--note-purple)', accent: 'var(--dot-purple)' },
 } as const;
 export type NoteColor = keyof typeof NOTE_PALETTE;
 export const NOTE_COLORS = Object.keys(NOTE_PALETTE) as NoteColor[];
@@ -33,7 +34,7 @@ export const emptyCanvas = (): CanvasNode => ({ position: null, next: [], done: 
 
 export function titleOf(note: Note): string {
   const line = note.text.split('\n').map((item) => item.trim()).find(Boolean) ?? '';
-  return line.replace(/^#{1,6}\s+/, '').replace(/^>\s+/, '').trim() || '새 메모';
+  return line.replace(/^#{1,6}\s+/, '').replace(/^>\s+/, '').trim() || t('note.untitledNew');
 }
 
 export function plainText(markdown: string): string {

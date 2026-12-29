@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import type { DesktopBridge } from './engine_contract';
 import { Icon } from './Icon';
 import { useWindowState } from './useWindowState';
+import { t } from './i18n';
 
 type WindowControl = 'minimize' | 'maximize';
 
 /** 최대화 상태에서는 누르면 일어날 일(복원)을 아이콘·이름·툴팁으로 알린다(UI-001). */
 function MaximizeButton({ bridge }: { bridge: DesktopBridge }) {
   const { maximized } = useWindowState(bridge);
-  const label = maximized ? '이전 크기로 복원' : '최대화';
+  const label = maximized ? t('window.restore') : t('window.maximize');
   return <button aria-label={label} title={label} onClick={() => bridge.windowAction('maximize')}><Icon name={maximized ? 'restore' : 'maximize'}/></button>;
 }
 
@@ -21,8 +22,8 @@ export function WindowHeader({ title, bridge, onClose, controls = ['minimize', '
     if (!(event.target as HTMLElement).closest('button, a, input, textarea, [contenteditable="true"], [role="button"]')) bridge.windowAction('maximize');
   }}>
     <div className="window-controls">
-      <button aria-label="창 닫기" title="닫기" onClick={onClose}><Icon name="close"/></button>
-      {controls.includes('minimize') && <button aria-label="최소화" title="최소화" onClick={() => bridge.windowAction('minimize')}><Icon name="minimize"/></button>}
+      <button aria-label={t('window.close')} title={t('common.close')} onClick={onClose}><Icon name="close"/></button>
+      {controls.includes('minimize') && <button aria-label={t('window.minimize')} title={t('window.minimize')} onClick={() => bridge.windowAction('minimize')}><Icon name="minimize"/></button>}
       {controls.includes('maximize') && <MaximizeButton bridge={bridge}/>}
     </div>
     <span className="window-title">{title}</span>

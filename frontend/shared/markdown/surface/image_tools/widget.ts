@@ -2,6 +2,7 @@ import { WidgetType, type EditorView } from '@codemirror/view';
 import expandIcon from '../../../assets/icons/actions/media/expand.svg?raw';
 import removeIcon from '../../../assets/icons/actions/note/trash.svg?raw';
 import { deleteImageLine, imageMarkup, MAX_IMAGE_WIDTH, parseImageLine, resizeImageWidth } from './commands';
+import { t } from '../../../i18n';
 
 export interface ImageHandlers {
   view(hash: string): void;
@@ -42,16 +43,16 @@ export class AssetWidget extends WidgetType {
     if (src) {
       image = document.createElement('img');
       image.src = src;
-      image.alt = description || '이미지';
+      image.alt = description || t('image.alt');
       image.draggable = false;
       image.style.width = width ? `${Math.min(MAX_IMAGE_WIDTH, Math.max(64, width))}px` : 'auto';
       image.style.maxWidth = '100%';
       wrapper.append(image);
     } else {
       const placeholder = document.createElement('div');
-      placeholder.textContent = '이미지를 찾을 수 없음';
+      placeholder.textContent = t('image.missing');
       placeholder.setAttribute('role', 'img');
-      placeholder.setAttribute('aria-label', description || '이미지를 찾을 수 없음');
+      placeholder.setAttribute('aria-label', description || t('image.missing'));
       wrapper.append(placeholder);
     }
 
@@ -59,8 +60,8 @@ export class AssetWidget extends WidgetType {
     wrapper.addEventListener('dblclick', (event) => { event.preventDefault(); event.stopPropagation(); open(); });
     const tools = document.createElement('span');
     tools.className = 'cm-image-tools';
-    tools.append(button('크게 보기', expandIcon, open));
-    const remove = button('메모에서 빼기', removeIcon, () => {
+    tools.append(button(t('image.enlarge'), expandIcon, open));
+    const remove = button(t('image.remove'), removeIcon, () => {
       handlers?.extract(hash, description);
       const text = view.state.doc.toString();
       view.dispatch({ changes: { from: 0, to: text.length, insert: deleteImageLine(text, from, to) } });
@@ -74,8 +75,8 @@ export class AssetWidget extends WidgetType {
       const handle = document.createElement('button');
       handle.type = 'button';
       handle.className = 'cm-image-resize';
-      handle.setAttribute('aria-label', '이미지 크기 조절');
-      handle.title = '끌어서 크기 조절 · 두 번 눌러 원래 크기';
+      handle.setAttribute('aria-label', t('image.resize'));
+      handle.title = t('image.resizeHint');
       handle.addEventListener('pointerdown', (event) => {
         event.preventDefault();
         event.stopPropagation();
