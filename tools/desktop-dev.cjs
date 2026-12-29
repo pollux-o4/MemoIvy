@@ -5,8 +5,10 @@ const root = path.resolve(__dirname, '..');
 const { displayServer } = require('../desktop/display_server.cjs');
 const { toArgs } = require('../desktop/chromium_switches.cjs');
 const { DEFAULT_DEV_PORT } = require('../desktop/app_context.cjs');
+const { restartOnChange } = require('./restart_on_change.cjs');
 const children = new Set();
 let stopping = false;
+let desktop;
 function parsePort(argv, env) {
   let raw;
   for (let i = 0; i < argv.length; i += 1) {
@@ -32,6 +34,7 @@ function start(command, args, env = {}) {
 function stop(code = 0) {
   if (stopping) return;
   stopping = true;
+  desktop?.close();
   for (const child of children) child.kill('SIGTERM');
   process.exitCode = code;
 }
@@ -59,6 +62,6 @@ function ready(url, timeout = 30000) {
   await ready(devUrl);
   if (stopping) return;
   // 시작 스위치를 미리 붙여 main의 재실행(부모 추적이 끊김)을 피한다.
-  const electron = start(require('electron'), [...toArgs(displayServer(process.platform, process.env).launchSwitches), '.'], { MEMOIVY_RENDERER_URL: devUrl });
-  electron.on('exit', code => stop(code || 0));
+  const launch = () => start(require('electron'), [...toArgs(displayServer(process.platform, process.env).launchSwitches), '.'], { MEMOIVY_RENDERER_URL: devUrl });
+  desktop = restartOnChange({ dir: path.join(root, 'desktop'), launch, onExit: code => stop(code || 0) });
 })().catch(error => { console.error(error.message); stop(1); });
