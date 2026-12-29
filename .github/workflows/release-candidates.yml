@@ -16,6 +16,11 @@ on:
 permissions:
   contents: read
 
+# 출시 PR에 새 커밋이 올라오면 앞선 후보 빌드는 쓸모가 없다. 태그가 있는 출시 빌드는 멈추지 않는다.
+concurrency:
+  group: release-candidates-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ inputs.tag == '' }}
+
 jobs:
   build:
     name: ${{ matrix.target }}
@@ -44,6 +49,10 @@ jobs:
         with:
           # 출시 호출은 초안 Release라 태그가 아직 없으므로 병합 커밋을, 수동 재빌드는 지정 태그를 빌드한다.
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
+      # 이름과 출처 기록은 실행을 시작한 커밋이 아니라 실제로 빌드한 커밋을 따른다(미리 만든 후보를 찾는 열쇠).
+      - id: source
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup
         with:
           browsers: 'false'
@@ -76,14 +85,14 @@ jobs:
           shopt -s nullglob
           files=(*.exe *.msix *.snap)
           sha256sum -- "${files[@]}" > "SHA256SUMS-${{ matrix.target }}"
-          printf '%s\n' "$GITHUB_SHA" > "SOURCE_COMMIT-${{ matrix.target }}"
+          printf '%s\n' "${{ steps.source.outputs.sha }}" > "SOURCE_COMMIT-${{ matrix.target }}"
           printf '%s\n' "${files[@]/#/artifacts/installers/}" > "$RUNNER_TEMP/payload.txt"
       - uses: actions/attest-build-provenance@v4
         with:
           subject-checksums: artifacts/installers/SHA256SUMS-${{ matrix.target }}
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.target }}-${{ github.sha }}
+          name: ${{ matrix.target }}-${{ steps.source.outputs.sha }}
           if-no-files-found: error
           path: |
             artifacts/installers/*.exe
