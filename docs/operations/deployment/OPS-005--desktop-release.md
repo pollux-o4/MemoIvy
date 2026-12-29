@@ -10,7 +10,7 @@
 - Windows 검증 단계: 매 푸시의 CI Windows e2e가 기능 회귀를 막고, 공용 Windows VM은 릴리스 후보의 설치·Store·첫 실행 확인에만 사용한다.
 - Windows x64는 `npm run release:windows`로 사용자별 NSIS 설치본을 만든다. Linux에서는 다른 Wine 접두사와 가상 화면에서 설치만 먼저 확인한다. 실제 Windows에서 표준 사용자·한글 설치 경로·앱 메뉴·작성·첨부·재시작·업데이트를 확인한다.
 - Store용 MSIX는 Windows SDK와 `scripts/package-msix.ps1`을 사용한다. Partner Center에서 할당한 이름, 게시자, 표시 이름을 각각 `MSIX_IDENTITY`, `MSIX_PUBLISHER`, `MSIX_PUBLISHER_NAME`에 설정한다. 임시 개발 식별자로 만든 패키지는 제출 후보에서 제외한다.
-- Snap은 Ubuntu 24.04에서 Snapcraft·LXD를 준비한 뒤 `npm run release:snap`을 사용한다. 엔진은 후보 빌드가 확인하고, `unsquashfs -cat 후보.snap meta/snap.yaml`로 이름·격리·연결 권한을 확인한다.
+- Snap은 Ubuntu 24.04에서 Snapcraft·LXD를 준비한 뒤 `npm run release:snap`을 사용한다. 엔진은 후보 빌드가 확인하고, `unsquashfs -cat 후보.snap meta/snap.yaml`로 이름·격리·연결 권한을 확인한다. 설치·갱신 훅은 앱을 `/var/snap/memoivy/common/runtime/<리비전>`에 풀어 둔다(ADR-0016). 설치 뒤 이 폴더가 생겼는지, 실행 중인 프로세스의 경로가 이 폴더인지(`readlink /proc/<pid>/exe`) 확인한다.
 
 ## 후보 검증
 

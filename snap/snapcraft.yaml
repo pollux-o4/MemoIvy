@@ -10,6 +10,8 @@ contact: https://github.com/pollux-o4/MemoIvy/issues
 license: MIT
 grade: stable
 confinement: strict
+# 기본값 xz는 푸는 데 lzo의 5배가 걸린다. 풀어 둔 사본을 못 쓸 때도 시작이 버티게 한다(ADR-0016).
+compression: lzo
 adopt-info: desktop
 
 parts:
@@ -30,7 +32,7 @@ parts:
 
 apps:
   memoivy:
-    command: app/memoivy --no-sandbox
+    command: bin/launch
     common-id: io.github.pollux_o4.MemoIvy
     extensions:
       - gnome
