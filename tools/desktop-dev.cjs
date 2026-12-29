@@ -5,6 +5,7 @@ const root = path.resolve(__dirname, '..');
 const { displayServer } = require('../desktop/display_server.cjs');
 const { toArgs } = require('../desktop/chromium_switches.cjs');
 const { DEFAULT_DEV_PORT } = require('../desktop/app_context.cjs');
+const { claimDevSession, sessionAddress } = require('./dev_session.cjs');
 const { restartOnChange } = require('./restart_on_change.cjs');
 const children = new Set();
 let stopping = false;
@@ -57,6 +58,10 @@ function ready(url, timeout = 30000) {
   const build = start('cargo', ['build', '--manifest-path', 'engine/Cargo.toml', '--locked']);
   const code = await new Promise(resolve => build.on('exit', resolve));
   if (code !== 0 || stopping) return stop(1);
+  // 빌드가 된 뒤에 넘겨받아, 빌드에 실패하면 쓰던 앱이 그대로 남는다.
+  const { replaced } = await claimDevSession({ address: sessionAddress(port), onReplaced: () => { console.log('새 개발 실행이 시작되어 이 앱을 저장 후 종료합니다.'); stop(); } });
+  if (replaced) console.log('켜져 있던 개발 앱을 종료하고 새로 시작합니다.');
+  if (stopping) return;
   const vite = start(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js')], { MEMOIVY_DEV_PORT: String(port) });
   vite.on('exit', code => stop(code || 0));
   await ready(devUrl);

@@ -26,7 +26,7 @@ Node와 Rust는 프로젝트 mise 설정을 사용한다. `npm ci`로 잠긴 의
 | 현재 운영체제 설치 패키지 빌드 | `npm run desktop:build` |
 | 설치 없이 배포 디렉터리 생성 | `npm run desktop:dir` |
 
-`mise run dev`는 `desktop/` 실행 코드가 바뀌면 앱을 저장 후 다시 시작한다. 본체와 고정 창 호스트가 서로 다른 버전으로 섞이지 않게 하기 위한 동작이다.
+`mise run dev`를 다시 실행하면 같은 포트로 켜져 있던 개발 앱을 저장 후 끄고 새로 시작한다. 실행 중에는 `desktop/` 실행 코드가 바뀌면 앱을 저장 후 다시 시작한다. 본체와 고정 창 호스트가 서로 다른 버전으로 섞이지 않게 하기 위한 동작이다.
 
 검증은 변경 영역만 실행한다. 모듈 경계 규칙(shared는 features를 모르고 기능끼리는 shared로만 공유)은 `.dependency-cruiser.cjs`가 정한다. 브라우저 미리보기의 가짜 데이터는 실제 메모 저장소와 다르며 화면에 표시한다. 실제 저장은 Electron에서 확인한다. Storybook은 6006, Vite는 15173을 사용한다.
 

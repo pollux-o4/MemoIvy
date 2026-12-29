@@ -10,7 +10,7 @@ rust = "1.99.1"
 "apt:xvfb" = "latest"
 
 [tasks.dev]
-description = "개발 모드로 실행"
+description = "개발 모드로 실행 (이미 켜져 있으면 저장 후 끄고 새로 시작)"
 run = "npm run dev"
 
 [tasks."dev:sample"]
