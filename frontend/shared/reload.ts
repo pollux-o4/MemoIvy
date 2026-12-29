@@ -7,7 +7,7 @@ export function beforeReload(save: () => Promise<void>): () => void {
 }
 
 /** 초안을 모두 저장한 뒤 창을 다시 불러온다. 저장이 하나라도 실패하면 다시 불러오지 않는다(오류는 호출자에게). */
-export async function saveAndReload(reload: () => void = () => window.location.reload()): Promise<void> {
+export async function saveAndReload(reload: () => void): Promise<void> {
   await Promise.all([...savers].map((save) => save()));
   reload();
 }

@@ -14,7 +14,7 @@ export function readAppearance(preferences?: Record<string, unknown>): Appearanc
 }
 
 /** 선택을 <html>에 반영한다. system이면 표시를 지워 운영체제 미디어 쿼리를 따른다. */
-function applyAppearance({ theme, motion }: AppearancePreference, root: HTMLElement = document.documentElement) {
+export function applyAppearance({ theme, motion }: AppearancePreference, root: HTMLElement = document.documentElement) {
   root.classList.toggle('theme-light', theme === 'light');
   root.classList.toggle('theme-dark', theme === 'dark');
   if (motion === 'system') delete root.dataset.motion; else root.dataset.motion = motion;

@@ -21,30 +21,16 @@ export const localeOf = (choice: LanguageChoice, language: string | undefined): 
 /** 언어 이름은 그 언어로 쓴다. 어느 화면 언어에서든 자기 언어를 찾을 수 있게 번역하지 않는다. */
 export const LANGUAGE_NAMES: Record<Locale, string> = { ko: '한국어', en: 'English' };
 
-/**
- * 창을 띄울 때 바로 쓸 언어 선택의 사본. 엔진 설정은 비동기로 오므로, 화면을 그리기 전에는 이 창 프로필에 남긴 마지막 선택을 쓴다.
- * 엔진 설정과 다르면 useLanguage가 사본을 고치고 창을 다시 그린다.
- */
-const CHOICE_CACHE_KEY = 'memoivy.language';
-function cachedChoice(): LanguageChoice {
-  try {
-    const value = globalThis.localStorage?.getItem(CHOICE_CACHE_KEY);
-    return value === 'ko' || value === 'en' ? value : 'system';
-  } catch {
-    return 'system';
-  }
-}
-/** 사본을 남긴다. 남기지 못하면 false: 다시 그려도 같은 언어로 떠 반복되므로 다시 그리지 않는다. */
-export function rememberChoice(choice: LanguageChoice): boolean {
-  try {
-    globalThis.localStorage.setItem(CHOICE_CACHE_KEY, choice);
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const languageChoice = (value: unknown): LanguageChoice => (value === 'ko' || value === 'en' ? value : 'system');
 
-let current: Locale = localeOf(cachedChoice(), globalThis.navigator?.language);
+/**
+ * 창 주소의 언어 선택(`&language=`). 문구 표는 데이터를 받기 전에 번역되므로 메인 프로세스가 엔진 설정을 주소에 실어 창을 연다.
+ * localStorage 사본은 쓰지 않는다: 첫 접근이 동기 호출이라 메인 프로세스가 바쁜 시작 구간에 화면을 100ms쯤 세웠다(TRB-002).
+ */
+export const LANGUAGE_PARAM = 'language';
+const addressedChoice = () => languageChoice(new URLSearchParams(globalThis.location?.search ?? '').get(LANGUAGE_PARAM));
+
+let current: Locale = localeOf(addressedChoice(), globalThis.navigator?.language);
 
 export const locale = (): Locale => current;
 

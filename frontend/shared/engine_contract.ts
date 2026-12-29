@@ -19,7 +19,12 @@ export interface EngineEvent { version: 1; event: 'snapshot' | 'error'; snapshot
 /** 메인 프로세스가 정한 창 상태: maximized는 maximize·fullscreen 이벤트, rounded는 window_chrome 플랫폼 정책, alwaysOnTop은 창 고정 상태가 단일 출처다. */
 export type WindowState = { maximized: boolean; rounded: boolean; alwaysOnTop: boolean };
 
+/** 창의 첫 그리기에 쓸 데이터(PERF-003). 엔진이 늦거나 실패하면 snapshot이 없다. */
+export type Opening = { snapshot?: Snapshot; windowState?: WindowState };
+
 export interface DesktopBridge {
+  /** preload가 화면 코드보다 먼저 요청해 둔 첫 데이터. 데스크톱 창에만 있다. */
+  opening?(): Promise<Opening>;
   request(op: string, params?: Record<string, unknown>): Promise<EngineResult>;
   subscribe(listener: (event: EngineEvent) => void): () => void;
   openNote(id: string): Promise<void>;
