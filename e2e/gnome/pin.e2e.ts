@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
-import { afterAll, beforeAll, describe, expect, inject, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, test, vi } from 'vitest';
 
 // 검증: NOTE-001. 실제 GNOME Wayland 합성기에서만 드러나는 메모 창 자리·고정을 격리된 가상 모니터에서 확인한다(사용자 화면에 창을 띄우지 않는다).
 // 창 좌표는 앱이 아니라 합성기에게 묻는다. GNOME Shell이 없는 환경(CI·Windows)은 건너뛴다.
@@ -94,7 +94,8 @@ describe.skipIf(!hasGnome)('GNOME Wayland 메모 창', () => {
     const closed = gnome?.exitCode === null && new Promise((resolve) => gnome?.once('exit', resolve));
     gnome?.stdin?.end();
     await closed;
-    if (dir) rmSync(dir, { recursive: true, force: true });
+    // 세션이 끝난 직후에는 데스크톱 서비스의 마운트가 잠시 남아 지울 수 없다.
+    if (dir) await vi.waitFor(() => rmSync(dir, { recursive: true, force: true }), { timeout: 10_000, interval: 200 });
   });
 
   const place = (n: number, { x, y }: { x: number; y: number }) => ask('eval', `global.get_window_actors().map((actor) => actor.meta_window).filter((win) => win.get_frame_rect().width === ${NOTE_WIDTH}).sort((a, b) => a.get_stable_sequence() - b.get_stable_sequence())[${n}].move_frame(true, ${x}, ${y})`);
@@ -133,11 +134,11 @@ describe.skipIf(!hasGnome)('GNOME Wayland 메모 창', () => {
   test('Given 고정한 메모와 일반 메모 When 입력 직후 앱을 껐다 켬 Then 고정 메모는 제자리에 고정된 채 돌아오고 일반 메모는 열면 제자리에 뜬다', async () => {
     const [first, second] = NOTES;
     await press(second.place, [200, 300]);
-    await ask('type', 'xxxxdraft'); // 가상 키보드는 만들어진 뒤 첫 몇 글자를 놓칠 수 있다
+    await ask('type', 'xxxxxxxx'); // 부하가 크면 가상 키보드 입력이 일부 빠지거나 순서가 바뀌어 도착하므로 같은 글자만 쓴다
     await close();
     await launch();
     await expect.poll(shape).toEqual([{ ...second.place, above: true }]);
-    await expect.poll(() => library.getByText('draft').count()).toBeGreaterThan(0);
+    await expect.poll(() => library.getByText(`${second.text}x`).count()).toBeGreaterThan(0);
     await library.getByText(first.text).first().click();
     await expect.poll(shape).toEqual([{ ...first.place, above: false }, { ...second.place, above: true }]);
   });

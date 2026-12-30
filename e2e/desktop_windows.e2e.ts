@@ -90,7 +90,7 @@ describe('데스크톱 창', () => {
       const canvas = await windowWith(app, '.canvas-screen');
       await canvas.locator(`[data-note-id="${id}"]`).click();
       await canvas.getByRole('textbox', { name: '메모 제목' }).fill('고친 제목');
-      await canvas.keyboard.press('Control+w');
+      await canvas.keyboard.press('Control+w').catch(() => undefined); // 키를 떼기 전에 창이 닫힐 수 있다. 결과는 아래에서 확인한다
       const back = await windowWith(app, '.library-screen');
       await expect.poll(() => canvas.isClosed()).toBe(true);
       await back.locator('.note-card').filter({ hasText: '고친 제목' }).waitFor();
