@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { describe, expect, test } from 'vitest';
-import { launch, quit, settle, windowWith } from './support/app';
+import { closing, launch, quit, settle, windowWith } from './support/app';
 import { cardsInside } from './support/canvas';
 
 describe('캔버스 보기', () => {
@@ -107,7 +107,7 @@ describe('캔버스 보기', () => {
       expect(await cardsInside(canvas)).toBe(1);
       const inner = await move(canvas);
       // 저장을 기다리지 않고 바로 목록으로 간다(창을 닫는 순간에도 남아야 한다).
-      await canvas.getByRole('button', { name: '메모 목록', exact: true }).click();
+      await closing(canvas, () => canvas.getByRole('button', { name: '메모 목록', exact: true }).click());
       library = await windowWith(app, '.library-screen');
       canvas = await openCanvas();
       expect(await view(canvas)).toSatisfy((now: number[]) => near(now, root));

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { launch, quit, windowWith } from './support/app';
+import { closing, launch, quit, windowWith } from './support/app';
 
 describe('데스크톱 창', () => {
   // 창이 늘어도 렌더러 프로세스는 하나를 함께 쓴다(메모리 상한).
@@ -90,12 +90,11 @@ describe('데스크톱 창', () => {
       const canvas = await windowWith(app, '.canvas-screen');
       await canvas.locator(`[data-note-id="${id}"]`).click();
       await canvas.getByRole('textbox', { name: '메모 제목' }).fill('고친 제목');
-      await canvas.keyboard.press('Control+w').catch(() => undefined); // 키를 떼기 전에 창이 닫힐 수 있다. 결과는 아래에서 확인한다
+      await closing(canvas, () => canvas.keyboard.press('Control+w'));
       const back = await windowWith(app, '.library-screen');
-      await expect.poll(() => canvas.isClosed()).toBe(true);
       await back.locator('.note-card').filter({ hasText: '고친 제목' }).waitFor();
       await back.locator('#library-search').click();
-      await back.keyboard.press('Control+w').catch(() => undefined);
+      await closing(back, () => back.keyboard.press('Control+w'));
       await exited;
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -113,8 +112,7 @@ describe('데스크톱 창', () => {
       await canvas.getByRole('button', { name: 'New' }).click();
       await canvas.getByRole('menuitem', { name: /메모/ }).click();
       const editor = await windowWith(app, '.editor-screen');
-      await editor.getByRole('button', { name: '창 닫기' }).click();
-      await expect.poll(() => editor.isClosed()).toBe(true);
+      await closing(editor, () => editor.getByRole('button', { name: '창 닫기' }).click());
       const libraryVisible = () => app.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.webContents.getURL().includes('window=library')));
       expect(await libraryVisible()).toBe(false);
@@ -130,9 +128,8 @@ describe('데스크톱 창', () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('window=canvas'))?.close());
       await expect.poll(() => canvas.isClosed()).toBe(true);
       expect(await libraryVisible()).toBe(false);
-      await last.getByRole('button', { name: '창 닫기' }).click();
+      await closing(last, () => last.getByRole('button', { name: '창 닫기' }).click());
       const again = await windowWith(app, '.library-screen');
-      await expect.poll(() => last.isClosed()).toBe(true);
       expect(again.isClosed()).toBe(false);
     } finally {
       await quit(app);

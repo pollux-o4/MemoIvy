@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { launch, quit, settle, windowWith } from './support/app';
+import { closing, launch, quit, settle, windowWith } from './support/app';
 import { cardsInside } from './support/canvas';
 
 describe('캔버스 맞춤', () => {
@@ -32,7 +32,7 @@ describe('캔버스 맞춤', () => {
         await settle(canvas);
       }
       expect(await cardsInside(canvas)).toBe(0);
-      await canvas.getByRole('button', { name: '메모 목록', exact: true }).click();
+      await closing(canvas, () => canvas.getByRole('button', { name: '메모 목록', exact: true }).click());
       await (await windowWith(app, '.library-screen')).getByRole('button', { name: '캔버스 열기', exact: true }).click();
       canvas = await windowWith(app, '.canvas-screen');
       await canvas.locator('.canvas-note').first().waitFor();
