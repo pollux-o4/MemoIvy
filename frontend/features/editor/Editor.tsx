@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useState } from 'react';
 import type { EditorView } from '@codemirror/view';
 import { Icon } from '../../shared/Icon';
 import { noteColor } from '../../shared/model';
+import { useCloseShortcut } from '../../shared/useCloseShortcut';
 import { useSaveLabel } from '../../shared/useSaveLabel';
 import type { MemoStore } from '../../shared/useMemoivy';
 import { ConfirmDialog } from '../../shared/ConfirmDialog';
@@ -31,14 +32,11 @@ export function Editor({ store, noteId, onClose }: { store: MemoStore; noteId: s
     const handler = (event: KeyboardEvent) => {
       if (event.isComposing || !(event.ctrlKey || event.metaKey)) return;
       if (event.shiftKey && event.key.toLowerCase() === 'm') { event.preventDefault(); setRaw((mode) => !mode); }
-      if (!event.shiftKey && event.key.toLowerCase() === 'w') {
-        event.preventDefault();
-        void draft.save().then((saved) => { if (saved) onClose(); });
-      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [draft.save, onClose]);
+  }, []);
+  useCloseShortcut(() => { void draft.save().then((saved) => { if (saved) onClose(); }); });
 
   const changeColor = (color: string) => note && void store.updateNote(note, undefined, undefined, color).catch((reason) => draft.setError(String(reason)));
   const deleteNote = async () => {

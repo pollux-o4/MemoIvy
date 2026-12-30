@@ -11,6 +11,7 @@ import { Settings } from '../features/settings/Settings';
 import { Help } from '../features/help/Help';
 import type { HelpTopic } from '../shared/helpTopic';
 import { useAppearance } from '../shared/appearance';
+import { useCloseShortcut } from '../shared/useCloseShortcut';
 import { useWindowFrame } from '../shared/useWindowFrame';
 import { installTooltips } from '../shared/tooltip';
 
@@ -68,6 +69,8 @@ export function App({ bridge, preview, initialScreen, initialId, initialFilesTab
     if (window.memoivy || bridge) { store.bridge.windowAction('close'); return; }
     setScreen('library'); setActiveId(undefined);
   };
+  // 메모 창은 저장에 성공해야 닫으므로 편집기가 맡는다. 나머지는 닫기 단추를 누를 때처럼 포커스를 빼 입력 중인 글을 저장하고 닫는다.
+  useCloseShortcut(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); void closeScreen(); }, screen !== 'note');
   // 전역 단축키는 한 번만 걸고, 누를 때마다 지금 화면의 동작을 읽는다.
   const onGlobalKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === 'F1') { event.preventDefault(); if (!helpTopic && screen !== 'help') openHelp(); return; }

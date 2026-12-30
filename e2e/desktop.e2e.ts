@@ -396,6 +396,31 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
   });
 
   // 검증: SAVE-002. 회귀: 캔버스가 같은 메모의 위치만 바꿔도 메모 창 본문 저장이 충돌로 막혀 창이 닫히지 않았다.
+  // 검증: KEY-001. 입력 칸은 캔버스 단축키를 막으므로 입력 중에도 닫히고 글이 남는지 함께 본다.
+  test('Given 캔버스에서 제목을 고치는 중 When Ctrl+W Then 저장하고 목록으로 돌아가며 목록도 Ctrl+W로 닫힌다', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-close-'));
+    const id = 'd0000000-0000-4000-8000-0000000000c1';
+    writeFileSync(path.join(dir, 'notes.json'), JSON.stringify([{ id, text: '원래 제목', color: 'yellow', modified: 1 }]));
+    const { app, library } = await launch(dir);
+    const exited = new Promise((resolve) => app.process().once('exit', resolve));
+    try {
+      await library.evaluate(() => window.memoivy.openWindow('canvas'));
+      const canvas = await windowWith(app, '.canvas-screen');
+      await canvas.locator(`[data-note-id="${id}"]`).click();
+      await canvas.getByRole('textbox', { name: '메모 제목' }).fill('고친 제목');
+      await canvas.keyboard.press('Control+w');
+      const back = await windowWith(app, '.library-screen');
+      await expect.poll(() => canvas.isClosed()).toBe(true);
+      await back.locator('.note-card').filter({ hasText: '고친 제목' }).waitFor();
+      await back.locator('#library-search').click();
+      await back.keyboard.press('Control+w').catch(() => undefined);
+      await exited;
+    } finally {
+      if (app.process().exitCode === null) await quit(app).catch(() => undefined);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('캔버스의 위치 변경은 메모 본문 저장·닫기를 막지 않고, 본문 충돌은 선택지를 보인다', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-conflict-'));
     const { app, library } = await launch(dir);
