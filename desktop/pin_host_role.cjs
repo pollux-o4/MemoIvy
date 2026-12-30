@@ -12,6 +12,8 @@ const { windowKey } = require('./window_policy.cjs');
 function runPinHost({ electron, context, windowFrame, windowKinds, preloadPath, createWindowManager, installIpc, openExternal }) {
   const { app, BrowserWindow, dialog, ipcMain, screen, shell, session, nativeTheme, Menu } = electron;
   let manager;
+  /** app.exit은 창이 뜨는 무렵 창만 없애고 프로세스를 남길 수 있어 쓰지 않는다. 데이터는 주 프로세스가 갖고 초안은 종료 알림 전에 저장돼, 바로 끝내도 잃을 것이 없다. */
+  const leave = () => process.kill(process.pid, 'SIGKILL');
   const channel = createPeerChannel(process, {
     handlers: {
       'window.open': async ({ kind, id, placement }) => {
@@ -26,9 +28,9 @@ function runPinHost({ electron, context, windowFrame, windowKinds, preloadPath, 
       event: (event) => { engine.observe(event); manager.broadcast(event); },
       // 테마는 주 프로세스가 정한다. 프로세스마다 따로 읽으면 창마다 밝기가 다를 수 있다.
       theme: ({ dark }) => { nativeTheme.themeSource = dark ? 'dark' : 'light'; },
-      'host.quit': () => app.exit(0),
+      'host.quit': leave,
     },
-    onClose: () => app.exit(0),
+    onClose: leave,
   });
   const engine = createRemoteEngine(channel);
 
