@@ -4,6 +4,8 @@ import { SNAP_PIXELS, type SnapGuide, snapRect } from './snap';
 
 /** 관성 속도를 잴 최근 포인터 표본 구간(ms). */
 const COAST_WINDOW_MS = 120;
+/** 놓기 전에 이보다 오래 멈춰 있었으면 멈춘 것으로 보고 관성을 붙이지 않는다(ms). */
+const HOLD_MS = 60;
 export type PointerSample = { x: number; y: number; at: number };
 
 /**
@@ -23,9 +25,9 @@ export function dragDelta(origins: CanvasPoint[], others: CanvasPoint[], dx: num
 export const keepRecent = (samples: PointerSample[], next: PointerSample): PointerSample[] =>
   [...samples.filter((sample) => next.at - sample.at <= COAST_WINDOW_MS), next];
 
-/** 표본 처음과 끝으로 놓을 때 속도(px/s). 표본이 모자라거나 시간이 흐르지 않았으면 null. */
-export function releaseVelocity(samples: PointerSample[]): [number, number] | null {
-  if (samples.length < 2) return null;
+/** 표본 처음과 끝으로 놓을 때 속도(px/s). 표본이 모자라거나 시간이 흐르지 않았거나 멈췄다 놓았으면 null. */
+export function releaseVelocity(samples: PointerSample[], now: number): [number, number] | null {
+  if (samples.length < 2 || now - samples[samples.length - 1].at > HOLD_MS) return null;
   const first = samples[0]; const last = samples[samples.length - 1]; const elapsed = (last.at - first.at) / 1000;
   return elapsed > 0 ? [(last.x - first.x) / elapsed, (last.y - first.y) / elapsed] : null;
 }

@@ -33,7 +33,7 @@ export function useCanvasCamera(o: {
   const restoreScope = useEffectEvent(() => {
     scopeCameras.current.set(previousScope.current, motion.motionTarget());
     previousScope.current = o.scope;
-    motion.startCoast([0, 0]);
+    motion.stopCoast();
     const saved = scopeCameras.current.get(o.scope);
     if (saved) animateTo(saved);
     else fitView();
