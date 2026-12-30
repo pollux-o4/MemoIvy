@@ -1,11 +1,13 @@
 'use strict';
-// 프로세스 역할(주 프로세스·고정 창 호스트)이 함께 쓰는 시작 문맥 SSoT: 데이터·프로필 경로, 렌더러 주소, 허용 프레임, CSP.
+// 프로세스 역할(주 프로세스·메모 창 호스트)이 함께 쓰는 시작 문맥 SSoT: 데이터·프로필 경로, 렌더러 주소, 허용 프레임, CSP.
 
 const path = require('node:path');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const { absoluteDirectory, linuxDataHome, snapDataDirectory, legacyNotesPath: findLegacyNotes } = require('./data_paths.cjs');
 
 const RENDERER_INDEX = path.join(__dirname, '..', 'frontend', 'dist', 'index.html');
+const DEFAULT_DEV_PORT = 15173;
+const DEFAULT_DEV_URL = `http://127.0.0.1:${DEFAULT_DEV_PORT}`;
 
 function overrideDataPath(env) {
   if (env.MEMOIVY_DATA_DIR === undefined) return undefined;
@@ -20,7 +22,7 @@ function createAppContext({ app, env = process.env, platform = process.platform,
   const snapDirectory = !dataOverride && platform === 'linux' ? snapDataDirectory(env) : undefined;
   const profileDirectory = dataOverride ?? snapDirectory;
   // 개발 렌더러 주소. 이미 쓰는 dev 서버와 겹치지 않게 검수용 포트로 바꿀 수 있다.
-  const devUrl = env.MEMOIVY_RENDERER_URL || 'http://127.0.0.1:5173';
+  const devUrl = env.MEMOIVY_RENDERER_URL || DEFAULT_DEV_URL;
   if (profileDirectory) app.setPath('userData', path.join(profileDirectory, profileName));
   // 기본 위치를 쓰는 주 프로세스는 그대로 두고, 다른 역할은 그 안의 하위 프로필을 쓴다.
   else if (profileName !== 'electron-profile') app.setPath('userData', path.join(app.getPath('userData'), profileName));
@@ -70,4 +72,4 @@ function createAppContext({ app, env = process.env, platform = process.platform,
   return { dataDirectory, legacyNotesPath, engineExecutable, rendererTarget, isApprovedFrame, configureCsp };
 }
 
-module.exports = { createAppContext };
+module.exports = { createAppContext, DEFAULT_DEV_PORT };

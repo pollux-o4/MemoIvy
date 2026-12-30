@@ -86,7 +86,9 @@ function applyMotion(page: Page, motion: Motion): Promise<void> {
 export async function launch(dir = dataDir, { args = ['--ozone-platform=x11'], env = {}, motion = DEFAULT_MOTION }: { args?: string[]; env?: Record<string, string>; motion?: Motion } = {}): Promise<{ app: ElectronApplication; library: Page }> {
   // 테스트는 문구를 한국어로 확인하므로 화면 언어를 한국어로 고정한다(#35). --lang을 직접 넘기면 그 언어로 띄운다.
   const lang = args.some((arg) => arg.startsWith('--lang=')) ? [] : ['--lang=ko'];
-  const app = await electron.launch({ args: [...lang, ...args, '.'], cwd: root, env: { ...headlessEnv, ...env, MEMOIVY_DATA_DIR: dir, XDG_DATA_HOME: dir, SNAP_USER_DATA: '', MEMOIVY_RENDERER_URL: rendererUrl } as Record<string, string> });
+  // 가상 X 화면에는 GPU가 없다. 켜 두면 시작할 때마다 GPU 프로세스가 죽고 다시 뜨며, 그 사이 만든 창이 드물게 끝내 그려지지 않는다.
+  const rendering = process.platform === 'linux' ? ['--disable-gpu'] : [];
+  const app = await electron.launch({ args: [...lang, ...rendering, ...args, '.'], cwd: root, env: { ...headlessEnv, ...env, MEMOIVY_DATA_DIR: dir, XDG_DATA_HOME: dir, SNAP_USER_DATA: '', MEMOIVY_RENDERER_URL: rendererUrl } as Record<string, string> });
   captureOutput(app);
   running.add(app);
   void exitOf(app).then(() => running.delete(app));
@@ -106,6 +108,14 @@ export async function quit(app: ElectronApplication) {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('앱이 제때 종료되지 않았다')), ACTION_TIMEOUT_MS); });
   await Promise.race([exited, late]).finally(() => clearTimeout(timer));
+}
+/** 자기 창을 닫는 동작을 하고 닫힐 때까지 기다린다. 동작이 응답하기 전에 창이 닫히면 Playwright는 오류를 내므로, 동작의 응답이 아니라 닫힘을 결과로 본다. */
+export async function closing(page: Page, action: () => Promise<void>) {
+  let failure: unknown;
+  await action().catch((error: unknown) => { failure = error; });
+  for (const end = Date.now() + ACTION_TIMEOUT_MS; !page.isClosed(); await new Promise((r) => setTimeout(r, 50))) {
+    if (Date.now() > end) throw failure ?? new Error('창이 제때 닫히지 않았다');
+  }
 }
 export async function windowWith(app: ElectronApplication, selector: string): Promise<Page> {
   for (const end = Date.now() + 10_000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {

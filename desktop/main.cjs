@@ -1,8 +1,8 @@
 'use strict';
-// 조합 루트: 프로세스 역할(주 프로세스 / 고정 창 호스트)을 고르고 협력 모듈을 연결한다.
+// 조합 루트: 프로세스 역할(주 프로세스 / 메모 창 호스트)을 고르고 협력 모듈을 연결한다.
 
 const electron = require('electron');
-const { app, BrowserWindow, dialog, ipcMain, shell, session, nativeTheme, Menu } = electron;
+const { app, BrowserWindow, dialog, ipcMain, screen, shell, session, nativeTheme, Menu } = electron;
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,12 +16,14 @@ const { createWindowManager } = require('./window_manager.cjs');
 const { installIpc } = require('./ipc_router.cjs');
 const { displayServer, toolkitTheme } = require('./display_server.cjs');
 const { OPENING_PATIENCE_MS } = require('./timeouts.cjs');
-const { missingSwitches, toArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
+const { missingSwitches, toArgs, applySwitches, forwardedArgs, PROCESS_MODEL_SWITCHES, HOST_INHERITED_SWITCHES } = require('./chromium_switches.cjs');
+const { createWindowLayout, reachable } = require('./window_layout.cjs');
 const { createPinHostClient } = require('./pin_host_client.cjs');
-const { createHostPinning } = require('./pin_migration.cjs');
+const { createNoteHosting } = require('./note_hosting.cjs');
 const { runPinHost } = require('./pin_host_role.cjs');
 const { runEngineRequest, runLegacyImport } = require('./engine_requests.cjs');
 const { validateWindowTarget, isId } = require('./ipc_validation.cjs');
+const { parseWindowKey, windowKey } = require('./window_policy.cjs');
 const { createStartupTrace } = require('./startup_trace.cjs');
 
 const PIN_HOST_ROLE = '--memoivy-role=pin-host';
@@ -69,6 +71,7 @@ function runPrimary() {
     void openExternal(url, (target) => shell.openExternal(target)).catch((error) => console.error('External link failed:', error.message));
   };
 
+  const layout = createWindowLayout({ file: path.join(app.getPath('userData'), 'window-layout.json'), fs });
   let windowManager;
   let pinHost;
   const engineRuntime = createEngineRuntime({
@@ -79,15 +82,21 @@ function runPrimary() {
     onSnapshot: (snapshot) => {
       windowManager.broadcast({ version: 1, event: 'snapshot', snapshot });
       windowManager.pruneDeletedNotes(snapshot.notes);
+      layout.prune(new Set(snapshot.notes.map((note) => windowKey('note', note.id))));
     },
     onEvent: (event) => windowManager.broadcast(event),
     onError: (error) => windowManager.broadcast({ version: 1, event: 'error', error }),
   });
 
-  let hostPinning;
-  if (display.pinning === 'host') {
+  let noteHosting;
+  if (display.notes === 'host') {
     pinHost = createPinHostClient({
-      spawnHost: () => spawn(process.execPath, [...(app.isPackaged ? [] : [app.getAppPath()]), PIN_HOST_ROLE, ...toArgs(display.pinHostSwitches)], {
+      spawnHost: () => spawn(process.execPath, [
+        ...(app.isPackaged ? [] : [app.getAppPath()]),
+        PIN_HOST_ROLE,
+        ...forwardedArgs(HOST_INHERITED_SWITCHES, process.argv),
+        ...toArgs(display.pinHostSwitches),
+      ], {
         stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
         env: process.env,
       }),
@@ -95,7 +104,7 @@ function runPrimary() {
       handlers: {
         'engine.request': ({ op, params }) => (op === 'importLegacy' ? runLegacyImport(engineRuntime, params?.path) : runEngineRequest(engineRuntime, op, params)),
         'engine.flush': () => engineRuntime.flush(),
-        'pin.release': ({ key }) => hostPinning.unpin(key),
+        'layout.changed': ({ key, state }) => layout.changed(key, state),
         'home.opened': ({ key }) => windowManager.homeOpened(key),
         'window.closed': ({ key }) => {
           // 목록 복귀 판단(peerClosed)이 원격 항목을 봐야 해서 먼저 하고, 실패해도 호스트 유휴 정리는 거른다.
@@ -107,9 +116,11 @@ function runPrimary() {
           windowManager.createWindow(kind, id);
         },
       },
-      onHostLost: (keys) => hostPinning.recover(keys),
+      onHostLost: (keys) => noteHosting.recover(keys),
       onForget: (key) => windowManager.forget(key),
+      isDark: () => nativeTheme.shouldUseDarkColors,
     });
+    nativeTheme.on('updated', pinHost.syncTheme);
   }
 
   windowManager = createWindowManager({
@@ -124,9 +135,12 @@ function runPrimary() {
     flushEngine: () => engineRuntime.flush(),
     openExternal: openExternalWithoutWaiting,
     getSnapshot: () => engineRuntime.snapshot(),
-    ...(pinHost ? { pinning: { toggle: (win, key) => hostPinning.toggle(win, key) }, peers: pinHost } : {}),
+    placeOnScreen: (bounds) => reachable(bounds, screen.getAllDisplays()),
+    // Wayland의 주 프로세스 창은 자리를 (0, 0)으로 알려 주므로 기억하지 않는다. 자리는 호스트가 알린다.
+    layout: display.positions ? layout : { ...layout, changed: () => {} },
+    ...(pinHost ? { hosting: { open: (...target) => noteHosting.open(...target) }, peers: pinHost } : {}),
   });
-  if (pinHost) hostPinning = createHostPinning({ windows: windowManager, host: pinHost });
+  if (pinHost) noteHosting = createNoteHosting({ windows: windowManager, host: pinHost, placementOf: layout.get });
 
   async function doQuit() {
     if (!windowManager.beginQuit()) return;
@@ -162,6 +176,11 @@ function runPrimary() {
     });
     await Promise.race([engineReady, delay(OPENING_PATIENCE_MS)]);
     windowManager.createWindow('library');
+    pinHost?.warm();
+    void engineReady.then(() => {
+      if (!engineRuntime.snapshot()) return; // 엔진이 뜨지 못했으면 열 메모가 없다. 실패는 setFailure가 알린다.
+      for (const key of layout.pinnedOpenKeys()) { const { kind, id } = parseWindowKey(key); windowManager.createWindow(kind, id); }
+    });
     app.on('activate', () => { if (!windowManager.hasWindows()) windowManager.createWindow('library'); });
   }).catch((error) => {
     console.error('MemoIvy startup failed:', error);
@@ -172,7 +191,7 @@ function runPrimary() {
     event.preventDefault();
     void doQuit();
   });
-  // 고정 창이 호스트에만 남아 있으면 주 프로세스 창이 모두 닫혀도 앱은 계속 돈다.
+  // 메모 창이 호스트에만 남아 있으면 주 프로세스 창이 모두 닫혀도 앱은 계속 돈다.
   app.on('window-all-closed', () => { if (process.platform !== 'darwin' && !windowManager.hasWindows()) app.quit(); });
   const signalQuit = () => app.quit();
   process.on('SIGINT', signalQuit);

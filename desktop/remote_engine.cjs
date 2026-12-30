@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * 엔진 원격 Proxy: 고정 창 호스트가 engine_runtime과 같은 인터페이스로 주 프로세스의 엔진을 쓴다.
+ * 엔진 원격 Proxy: 메모 창 호스트가 engine_runtime과 같은 인터페이스로 주 프로세스의 엔진을 쓴다.
  * 엔진과 데이터 파일은 주 프로세스 하나만 소유해 쓰기 경합이 생기지 않는다. 스냅숏은 주 프로세스가 보내는 이벤트로 캐시한다.
  */
 function createRemoteEngine(channel) {

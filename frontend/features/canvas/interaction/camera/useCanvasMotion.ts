@@ -1,7 +1,7 @@
 import { onMotionPreferenceChange, prefersReducedMotion } from '../../../../shared/appearance';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { CameraMotion, Coast, ZOOM_STEP, autopan, limitLead, LINK_SECONDS, linkProgress, panned, pulseSample, SIGNAL_SECONDS, zoomAt } from '../../model/motion';
+import { CameraMotion, Coast, FrameClock, ZOOM_STEP, autopan, limitLead, LINK_SECONDS, linkProgress, panned, pulseSample, SIGNAL_SECONDS, zoomAt } from '../../model/motion';
 import type { Camera, CameraFeel, Viewport } from '../../model/motion';
 import { WHEEL_PAN } from '../../model/wheel';
 
@@ -30,7 +30,7 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
   const linkStarts = useRef(new Map<string, { at: number; creating: boolean }>());
   const raf = useRef<number | null>(null);
   const frameRef = useRef<(now: number) => void>(() => undefined);
-  const lastFrame = useRef<number | null>(null);
+  const clock = useRef(new FrameClock());
   const viewport = useRef<Viewport>([0, 0]);
   const opened = useRef(false);
   const latestPolicy = useRef(policy);
@@ -51,8 +51,7 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
   const frame = useCallback((now: number) => {
     raf.current = null;
     if (pendingZoom.current) publish(cameraRef.current);
-    const elapsed = lastFrame.current === null ? 0 : Math.min((now - lastFrame.current) / 1000, 0.05);
-    lastFrame.current = now;
+    const elapsed = clock.current.tick(now);
     const currentMotion = motionRef.current;
     if (currentMotion && !currentMotion.settled) publish(currentMotion.tick(elapsed));
     if (coastRef.current) {
@@ -85,7 +84,7 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
     const cameraActive = Boolean((currentMotion && !currentMotion.settled) || coastRef.current || autopanRef.current);
     setMoving(cameraActive);
     if (cameraActive || linksActive) schedule();
-    else lastFrame.current = null;
+    else clock.current.stop();
   }, [animated, publish, schedule]);
   frameRef.current = frame;
 
@@ -133,7 +132,7 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
   useEffect(() => () => {
     if (raf.current !== null) cancelAnimationFrame(raf.current);
     raf.current = null;
-    lastFrame.current = null;
+    clock.current.stop();
     pendingZoom.current = false;
   }, []);
 
@@ -172,9 +171,10 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
     coastRef.current = null;
     animateTo(limitLead(cameraRef.current, panned(motionTarget(), delta), MAX_WHEEL_LEAD), feel);
   }, [animateTo, motionTarget]);
-  const startCoast = useCallback((velocity: [number, number]) => {
+  /** 끌던 화면을 놓은 속도로 이어 미끄러뜨린다. since는 끌기가 마지막으로 화면을 옮긴 시각이다. */
+  const startCoast = useCallback((velocity: [number, number], since: number) => {
     coastRef.current = animated ? Coast.start(velocity) : null;
-    if (coastRef.current) { setMoving(true); schedule(); }
+    if (coastRef.current) { clock.current.resume(since); setMoving(true); schedule(); }
   }, [animated, schedule]);
   const setAutopan = useCallback((screen: [number, number] | null) => {
     autopanRef.current = screen;
@@ -187,5 +187,7 @@ export function useCanvasMotion(host: RefObject<HTMLDivElement | null>, policy: 
   }, [animated, schedule]);
   const sampleForLink = useCallback((key: string) => linkSamples[key] ?? restingLink, [linkSamples]);
 
-  return { camera, moving, cameraRef, setCamera, animateTo, measured, motionTarget, zoomByStep, zoomAtScreen, panBy, startCoast, setAutopan, triggerLink, sampleForLink, animated };
+  const stopCoast = useCallback(() => { coastRef.current = null; }, []);
+
+  return { camera, moving, cameraRef, setCamera, animateTo, measured, motionTarget, zoomByStep, zoomAtScreen, panBy, startCoast, stopCoast, setAutopan, triggerLink, sampleForLink, animated };
 }

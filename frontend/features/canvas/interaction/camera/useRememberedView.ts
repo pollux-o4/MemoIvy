@@ -7,7 +7,7 @@ import type { useCanvasMotion, ViewportPolicy } from './useCanvasMotion';
 const REMEMBER_DELAY = 300;
 
 type Shown = { scope: string | null; cards: Rect[] };
-type Motion = Pick<ReturnType<typeof useCanvasMotion>, 'camera' | 'animateTo' | 'measured' | 'motionTarget' | 'startCoast'>;
+type Motion = Pick<ReturnType<typeof useCanvasMotion>, 'camera' | 'animateTo' | 'measured' | 'motionTarget' | 'stopCoast'>;
 
 /** 지금 범위의 카드와 기억으로 시작·크기 변경 카메라를 정한다. */
 export function useViewPolicy({ scope, cards }: Shown, noteIds: () => Iterable<string>): { memory: ViewMemory; policy: ViewportPolicy } {
@@ -33,7 +33,7 @@ export function useRememberedView({ scope, cards }: Shown, motion: Motion, memor
   });
   const switchScope = useEffectEvent(() => {
     remember();
-    motion.startCoast([0, 0]);
+    motion.stopCoast();
     const size = motion.measured(); const next = size && policy.opened(size);
     if (next) motion.animateTo(next);
   });

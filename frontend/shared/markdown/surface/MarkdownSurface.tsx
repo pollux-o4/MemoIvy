@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import './markdown_surface.css';
 import { indentWithTab, history, historyKeymap, defaultKeymap } from '@codemirror/commands';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
@@ -81,7 +81,8 @@ export function MarkdownSurface({ value, onChange, raw, assetUrls, onReady, onCo
   // biome-ignore lint/correctness/useExhaustiveDependencies: 이름·안내 문구가 바뀔 때만 다시 건다
   useEffect(() => { view.current?.dispatch({ effects: hints.reconfigure(hintExtensions()) }); }, [label, placeholder, hints]);
   useEffect(() => { view.current?.dispatch({ effects: rawMode.reconfigure(raw ? [] : [liveMarkdown(assetUrls, imageHandlers)]) }); }, [raw, assetUrls, rawMode, imageHandlers]);
-  useEffect(() => {
+  // 화면 반영과 같은 순간에 맞춘다. useEffect로 미루면 그 사이 이어 친 글자를 지난 값으로 덮어 지운다.
+  useLayoutEffect(() => {
     const editor = view.current;
     if (editor && value !== editor.state.doc.toString()) editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: value } });
   }, [value]);

@@ -24,7 +24,7 @@ const noteAt = (event: { clientX: number; clientY: number }) => document.element
 // shortcut: 잇기만 useConnectGesture로 분리, 화면 끌기·카드 끌기·범위 선택은 아직 mode 분기, 제스처가 하나 더 늘면 모드별 제스처 객체(State)로 나눈다.
 export function useCanvasPointer(options: {
   host: RefObject<HTMLDivElement | null>; camera: Camera; setCamera: (update: (current: Camera) => Camera) => void;
-  setAutopan: (screen: [number, number] | null) => void; startCoast: (velocity: [number, number]) => void; isPanHeld: () => boolean;
+  setAutopan: (screen: [number, number] | null) => void; startCoast: (velocity: [number, number], since: number) => void; isPanHeld: () => boolean;
   mode: CanvasMode; setMode: (mode: CanvasMode) => void; marquee: Marquee; setMarquee: Dispatch<SetStateAction<Marquee>>;
   connectFrom: string | null; setConnectFrom: (id: string | null) => void;
   selected: string[]; setSelected: Dispatch<SetStateAction<string[]>>;
@@ -119,8 +119,8 @@ export function useCanvasPointer(options: {
       onPointerUp: (event: ReactPointerEvent) => {
         o.setAutopan(null);
         if (o.mode === 'connect') { connect.end(noteAt(event), event); return; }
-        const velocity = o.mode === 'pan' ? releaseVelocity(panSamples.current) : null;
-        if (velocity) o.startCoast(velocity);
+        const velocity = o.mode === 'pan' ? releaseVelocity(panSamples.current, performance.now()) : null;
+        if (velocity) o.startCoast(velocity, panSamples.current[panSamples.current.length - 1].at);
         panSamples.current = []; cardPointer.current = null; cardDown.current = null;
         if (o.mode === 'marquee' && o.marquee) {
           const inside = cardsInRange(worldPoint(o.marquee.a), worldPoint(o.marquee.b), o.notes, o.positions);

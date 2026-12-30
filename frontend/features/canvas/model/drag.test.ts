@@ -13,7 +13,7 @@ describe('drag', () => {
   it('표본 구간 밖은 버리고 처음·끝으로 속도를 잰다', () => {
     const samples = keepRecent([{ x: 0, y: 0, at: 0 }, { x: 10, y: 0, at: 100 }], { x: 30, y: 0, at: 200 });
     expect(samples).toHaveLength(2);
-    expect(releaseVelocity(samples)).toEqual([200, 0]);
-    expect(releaseVelocity(samples.slice(0, 1))).toBeNull();
+    expect(releaseVelocity(samples, 200)).toEqual([200, 0]);
+    expect(releaseVelocity(samples.slice(0, 1), 200)).toBeNull();
   });
 });

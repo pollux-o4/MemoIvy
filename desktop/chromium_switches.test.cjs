@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { missingSwitches, toArgs, applySwitches, PROCESS_MODEL_SWITCHES } = require('./chromium_switches.cjs');
+const { missingSwitches, toArgs, applySwitches, forwardedArgs, PROCESS_MODEL_SWITCHES, HOST_INHERITED_SWITCHES } = require('./chromium_switches.cjs');
 
 const ozone = [['ozone-platform', 'x11']];
 
@@ -25,5 +25,10 @@ test('실행 중 스위치는 argv에 없을 때만 넣는다', () => {
   const commandLine = { appendSwitch: (key, value) => calls.push([key, value]) };
   applySwitches(commandLine, PROCESS_MODEL_SWITCHES, ['electron', '.']);
   applySwitches(commandLine, PROCESS_MODEL_SWITCHES, ['electron', '--process-per-site', '--enable-features=X', '.']);
-  assert.deepEqual(calls, [['process-per-site', ''], ['enable-features', 'NetworkServiceInProcess2']]);
+  assert.deepEqual(calls, [...PROCESS_MODEL_SWITCHES, ['disable-features', 'WaylandWpColorManagerV1']]);
+});
+
+test('호스트 상속 스위치는 argv에 있을 때만 전달한다', () => {
+  assert.deepEqual(forwardedArgs(HOST_INHERITED_SWITCHES, ['memoivy']), []);
+  assert.deepEqual(forwardedArgs(HOST_INHERITED_SWITCHES, ['memoivy', '--no-sandbox']), ['--no-sandbox']);
 });

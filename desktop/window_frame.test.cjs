@@ -7,15 +7,16 @@ const { createWindowManager } = require('./window_manager.cjs');
 const { windowFrame, SHADOW_INSET } = require('./window_chrome.cjs');
 const windowKinds = require('./window_kinds.json');
 
-function createHarness(frame = windowFrame(process.platform)) {
+function createHarness(frame = windowFrame(process.platform), { layout } = {}) {
   class FakeWindow extends EventEmitter {
     constructor(options) {
       super();
       this.options = options;
       this.maximized = false;
       this.fullScreen = false;
-      this.alwaysOnTop = false;
+      this.alwaysOnTop = Boolean(options.alwaysOnTop);
       this.alwaysOnTopLevel = null;
+      this.normalBounds = { x: options.x ?? 10, y: options.y ?? 20, width: options.width ?? 300, height: options.height ?? 200 };
       this.sent = [];
       this.webContents = new EventEmitter();
       this.webContents.setWindowOpenHandler = () => {};
@@ -26,6 +27,7 @@ function createHarness(frame = windowFrame(process.platform)) {
     isMaximized() { return this.maximized; }
     isFullScreen() { return this.fullScreen; }
     isAlwaysOnTop() { return this.alwaysOnTop; }
+    getNormalBounds() { return { ...this.normalBounds }; }
     setAlwaysOnTop(flag, level) { this.alwaysOnTop = Boolean(flag); this.alwaysOnTopLevel = level; }
     loadURL() { return Promise.resolve(); }
     show() { this.shown = true; }
@@ -42,6 +44,7 @@ function createHarness(frame = windowFrame(process.platform)) {
     isApprovedFrame: () => true,
     flushEngine: async () => {},
     openExternal: () => {},
+    layout,
   });
 }
 
@@ -115,4 +118,33 @@ test('toggleAlwaysOnTop switches floating pin state and broadcasts window state'
     ['memoivy:window-state', true],
     ['memoivy:window-state', false],
   ]);
+});
+
+test('Given 메모 창이 있을 때 When 고정을 켜고 끄면 Then layout.changed가 같은 bounds와 바뀐 pinned로 불린다', () => {
+  const changes = [];
+  const layout = { get: () => undefined, changed: (key, value) => changes.push([key, value]), closed: () => {} };
+  const manager = createHarness(windowFrame(process.platform), { layout });
+  const win = manager.createWindow('note', NOTE_ID);
+  const expectedBounds = win.getNormalBounds();
+
+  manager.toggleAlwaysOnTop(win);
+  manager.toggleAlwaysOnTop(win);
+
+  assert.deepEqual(changes, [
+    [`note:${NOTE_ID}`, { bounds: expectedBounds, pinned: true }],
+    [`note:${NOTE_ID}`, { bounds: expectedBounds, pinned: false }],
+  ]);
+});
+
+test('Given 기억한 배치가 있을 때 When 메모 창을 만들면 Then 그 자리·크기·고정으로 창을 만든다', () => {
+  const saved = { bounds: { x: 150, y: 250, width: 640, height: 480 }, pinned: true };
+  const layout = { get: (key) => (key === `note:${NOTE_ID}` ? saved : undefined), changed: () => {}, closed: () => {} };
+  const manager = createHarness(windowFrame(process.platform), { layout });
+  const win = manager.createWindow('note', NOTE_ID);
+
+  assert.equal(win.options.x, 150);
+  assert.equal(win.options.y, 250);
+  assert.equal(win.options.width, 640);
+  assert.equal(win.options.height, 480);
+  assert.equal(win.options.alwaysOnTop, true);
 });

@@ -89,6 +89,8 @@ function mainHarness() {
     isMinimized() { return false; }
     isMaximized() { return false; }
     isFullScreen() { return false; }
+    isAlwaysOnTop() { return false; }
+    getNormalBounds() { return { x: 0, y: 0, width: 400, height: 500 }; }
     show() { this.visible = true; }
     setBackgroundColor() {}
     hide() { this.visible = false; }

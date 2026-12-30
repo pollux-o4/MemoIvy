@@ -15,6 +15,7 @@
     "e2e/**/*.ts"
   ],
   "ignoreBinaries": [
+    "dbus-run-session",
     "ffmpeg",
     "mise",
     "snapcraft",

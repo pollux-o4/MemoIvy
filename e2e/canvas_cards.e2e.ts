@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { launch, quit, settle, windowWith } from './support/app';
+import { closing, launch, quit, settle, windowWith } from './support/app';
 
 describe('캔버스 카드', () => {
   test('PERF-001 · 인스펙터 소개 입력이 포커스를 잃기 전에도 카드에 실시간 반영되고 유지된다', async () => {
@@ -67,8 +67,7 @@ describe('캔버스 카드', () => {
       if (process.env.MEMOIVY_SHOT) await editor.screenshot({ path: process.env.MEMOIVY_SHOT });
       await status.getByRole('button', { name: '여기 쓴 내용 남기기' }).click();
       await expect.poll(() => editor.locator('.save-label').textContent()).toBe('저장됨');
-      await editor.getByRole('button', { name: '창 닫기' }).click();
-      await expect.poll(() => editor.isClosed()).toBe(true);
+      await closing(editor, () => editor.getByRole('button', { name: '창 닫기' }).click());
     } finally {
       await quit(app);
       rmSync(dir, { recursive: true, force: true });
@@ -93,8 +92,7 @@ describe('캔버스 카드', () => {
       await editor.keyboard.type('\n메모 창 본문');
       await expect.poll(() => editor.locator('.save-label').textContent()).toBe('저장됨');
       expect(await editor.locator('.editor-status.save-error').count()).toBe(0);
-      await editor.getByRole('button', { name: '창 닫기' }).click();
-      await expect.poll(() => editor.isClosed()).toBe(true);
+      await closing(editor, () => editor.getByRole('button', { name: '창 닫기' }).click());
     } finally {
       await quit(app);
       rmSync(dir, { recursive: true, force: true });

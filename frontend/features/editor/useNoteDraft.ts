@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createAutosave, LIVE_SAVE } from '../../shared/draft/autosave';
 import { createSaveQueue } from '../../shared/draft/saveQueue';
 import type { Note } from '../../shared/engine_contract';
@@ -36,7 +36,8 @@ export function useNoteDraft(store: MemoStore, note: Note | undefined) {
     baseRevision.current = result.snapshot?.revision ?? currentStore.snapshot?.revision ?? sentBase;
   }, note?.text ?? ''), [note?.id]);
 
-  useEffect(() => {
+  // 저장 완료를 화면에 반영하는 순간에 맞춘다. useEffect로 미루면 그 사이 이어 친 글자를 저장된 본문으로 되돌린다.
+  useLayoutEffect(() => {
     if (note && !dirty) { setDraft(note.text); baseText.current = note.text; baseRevision.current = store.snapshot?.revision; queue.reset(note.text); }
   }, [note?.text, note, dirty, store.snapshot?.revision, queue]);
 

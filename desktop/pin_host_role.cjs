@@ -1,38 +1,34 @@
 'use strict';
-// 고정 창 호스트 역할(XWayland): 고정한 창만 띄운다. 엔진·창 목록 규칙은 주 프로세스에 위임하고, 렌더러 IPC는 주 프로세스와 같은 라우터를 쓴다.
+// 메모 창 호스트 역할(XWayland): 자리를 기억하고 항상 위에 둘 수 있도록 메모 창을 띄운다. 엔진·창 목록 규칙은 주 프로세스에 위임하고, 렌더러 IPC는 주 프로세스와 같은 라우터를 쓴다.
 // 주 프로세스와의 통로가 끊기면 곧바로 끝나 고아 프로세스가 남지 않는다.
 
 const { createPeerChannel } = require('./peer_channel.cjs');
 const { createRemoteEngine } = require('./remote_engine.cjs');
 const { openingSnapshot } = require('./engine_requests.cjs');
+const { reachable } = require('./window_layout.cjs');
+const { addTouchpadInertia } = require('./touchpad_inertia.cjs');
 const { windowKey } = require('./window_policy.cjs');
 
 function runPinHost({ electron, context, windowFrame, windowKinds, preloadPath, createWindowManager, installIpc, openExternal }) {
-  const { app, BrowserWindow, dialog, ipcMain, shell, session, nativeTheme, Menu } = electron;
+  const { app, BrowserWindow, dialog, ipcMain, screen, shell, session, nativeTheme, Menu } = electron;
   let manager;
   const channel = createPeerChannel(process, {
     handlers: {
-      'window.open': async ({ kind, id, size }) => {
+      'window.open': async ({ kind, id, placement }) => {
         // 창 주소에 실을 언어를 알려면 데이터가 먼저 있어야 한다(UI-003). 받지 못해도 창은 연다.
         await openingSnapshot(engine).catch(() => undefined);
-        const win = manager.createWindow(kind, id, { size, alwaysOnTop: true });
-        await manager.whenShown(win);
+        await manager.whenShown(manager.createWindow(kind, id, placement));
       },
       'window.focus': ({ key }) => { const win = manager.entry(key); if (win && !win.isDestroyed()) { win.show(); win.focus(); } },
       'window.close': ({ key }) => manager.closeWithoutFlush(manager.entry(key)),
       'window.requestClose': ({ key, replaced }) => manager.requestWindowClose(manager.entry(key), { replaced: replaced === true }),
-      'window.hide': ({ key }) => manager.entry(key)?.hide(),
-      'window.flush': async ({ key }) => {
-        const win = manager.entry(key);
-        if (!win || win.isDestroyed()) throw new Error('Pinned window is not open');
-        await manager.flushRenderer(win);
-        return { size: manager.sizeOf(win) };
-      },
       'windows.flushAll': () => manager.flushAll(),
       event: (event) => { engine.observe(event); manager.broadcast(event); },
-      'host.quit': () => app.exit(0),
+      // 테마는 주 프로세스가 정한다. 프로세스마다 따로 읽으면 창마다 밝기가 다를 수 있다.
+      theme: ({ dark }) => { nativeTheme.themeSource = dark ? 'dark' : 'light'; },
     },
-    onClose: () => app.exit(0),
+    // 정상 종료는 주 프로세스가 끝낸다. 여기는 주 프로세스가 비정상 종료한 때이며, 창이 뜨는 무렵의 app.exit은 프로세스를 남길 수 있어 쓰지 않는다.
+    onClose: () => process.kill(process.pid, 'SIGKILL'),
   });
   const engine = createRemoteEngine(channel);
 
@@ -48,15 +44,15 @@ function runPinHost({ electron, context, windowFrame, windowKinds, preloadPath, 
     flushEngine: () => engine.flush(),
     openExternal: (url) => { void openExternal(url, (target) => shell.openExternal(target)).catch(() => undefined); },
     getSnapshot: () => engine.snapshot(),
-    // 고정 해제는 주 프로세스가 창을 되돌린다. 이 창은 그 과정에서 닫힌다.
-    pinning: { toggle: (_win, key) => channel.request('pin.release', { key }).then(() => false) },
+    placeOnScreen: (bounds) => reachable(bounds, screen.getAllDisplays()),
+    layout: { get: () => undefined, changed: (key, state) => channel.notify('layout.changed', { key, state }), closed: () => {} },
     homes: {
       opened: (key) => channel.notify('home.opened', { key }),
       closed: (key) => channel.notify('window.closed', { key }),
     },
   });
 
-  // 이 프로세스에 없는 창은 주 프로세스가 연다(Facade). 이미 고정된 창이면 여기서 앞으로 가져온다.
+  // 이 프로세스에 없는 창은 주 프로세스가 연다(Facade). 이미 뜬 창이면 여기서 앞으로 가져온다.
   const routedWindows = Object.create(manager);
   routedWindows.createWindow = (kind, id) => {
     const local = manager.entry(windowKey(kind, id));
@@ -65,6 +61,7 @@ function runPinHost({ electron, context, windowFrame, windowKinds, preloadPath, 
     return undefined;
   };
 
+  app.on('web-contents-created', (_event, contents) => addTouchpadInertia(contents));
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     context.configureCsp(session);
