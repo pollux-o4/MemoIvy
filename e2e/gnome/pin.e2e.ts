@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -7,7 +7,7 @@ import { _electron as electron, type ElectronApplication, type Page } from 'play
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
-// 검증: NOTE-001. 실제 GNOME Wayland 합성기에서만 드러나는 창 자리·깜빡임을 격리된 가상 모니터에서 확인한다(사용자 화면에 창을 띄우지 않는다).
+// 검증: NOTE-001. 실제 GNOME Wayland 합성기에서만 드러나는 메모 창 자리·고정을 격리된 가상 모니터에서 확인한다(사용자 화면에 창을 띄우지 않는다).
 // 창 좌표는 앱이 아니라 합성기에게 묻는다. GNOME Shell이 없는 환경(CI·Windows)은 건너뛴다.
 const root = path.resolve(import.meta.dirname, '../..');
 const PYTHON = '/usr/bin/python3';
@@ -25,12 +25,21 @@ const NOTE_WINDOWS = `global.get_window_actors().filter((actor) => actor.meta_wi
   return { x, y, width, height, x11: win.get_client_type() === 1, above: win.is_above(), focused: win.has_focus(), ordinary: !win.is_on_all_workspaces() && !win.skip_taskbar, solid: actor.visible && actor.opacity === 255 && actor.scale_x === 1 };
 })`;
 
-describe.skipIf(!hasGnome)('GNOME Wayland 창 고정', () => {
+/** 메모 창 안에서 누를 자리(창 왼쪽 위 기준, 그림자 여백 포함). 호스트 프로세스 창은 Playwright로 볼 수 없어 화면 좌표로 누른다. 어긋나면 고정 상태 확인에서 실패한다. */
+const MORE = [366, 36] as const;
+const PIN = [260, 79] as const;
+const NOTES = [
+  { id: 'd0000000-0000-4000-8000-000000000001', text: '왼쪽 위 메모', place: { x: 40, y: 60 } },
+  { id: 'd0000000-0000-4000-8000-000000000002', text: '오른쪽 아래 메모', place: { x: 1490, y: 610 } },
+];
+
+describe.skipIf(!hasGnome)('GNOME Wayland 메모 창', () => {
   let dir: string;
   let vite: ViteDevServer | undefined;
   let gnome: ChildProcess | undefined;
   let app: ElectronApplication | undefined;
-  let editor: Page;
+  let library: Page;
+  let launch: () => Promise<void>;
   let ask: <T>(...command: unknown[]) => Promise<T>;
   const notes = () => ask<NoteWindow[]>('eval', NOTE_WINDOWS);
 
@@ -68,24 +77,28 @@ describe.skipIf(!hasGnome)('GNOME Wayland 창 고정', () => {
       turn = answer.catch(() => undefined);
       return answer;
     };
-    app = await electron.launch({
-      args: ['--ozone-platform=wayland', '.'], cwd: root,
-      colorScheme: null, // Playwright 기본값(밝게)은 주 프로세스 창에만 적용돼 호스트 창과 다른 테마로 보인다
-      env: { ...env, DISPLAY: session.display, XAUTHORITY: session.xauthority, WAYLAND_DISPLAY: session.wayland, SNAP_USER_DATA: '', MEMOIVY_DATA_DIR: path.join(dir, 'data'), MEMOIVY_RENDERER_URL: `http://127.0.0.1:${address.port}` } as Record<string, string>,
-    });
-    const library = await app.firstWindow();
-    await library.getByRole('button', { name: 'New' }).click();
-    const opened = app.waitForEvent('window');
-    await library.getByRole('menuitem', { name: /메모/ }).click();
-    editor = await opened;
-    await editor.locator('.cm-content').click();
-    await editor.keyboard.type('자리를 지키는 메모');
+    mkdirSync(path.join(dir, 'data'));
+    writeFileSync(path.join(dir, 'data', 'notes.json'), JSON.stringify(NOTES.map(({ id, text }, i) => ({ id, text, color: 'yellow', modified: 100 + i }))));
+    launch = async () => {
+      app = await electron.launch({
+        args: ['--ozone-platform=wayland', '.'], cwd: root,
+        colorScheme: null, // Playwright 기본값(밝게)은 주 프로세스 창에만 적용돼 호스트 창과 다른 테마로 보인다
+        env: { ...env, DISPLAY: session.display, XAUTHORITY: session.xauthority, WAYLAND_DISPLAY: session.wayland, SNAP_USER_DATA: '', MEMOIVY_DATA_DIR: path.join(dir, 'data'), MEMOIVY_RENDERER_URL: `http://127.0.0.1:${address.port}` } as Record<string, string>,
+      });
+      library = await app.firstWindow();
+      await library.getByText(NOTES[0].text).first().waitFor();
+    };
+    await launch();
   });
 
-  afterAll(async () => {
+  const close = async () => {
     const exited = app && new Promise((resolve) => app?.process().once('exit', resolve));
     void app?.evaluate(({ app: electronApp }) => electronApp.quit()).catch(() => undefined);
     await exited;
+  };
+
+  afterAll(async () => {
+    await close();
     const closed = gnome?.exitCode === null && new Promise((resolve) => gnome?.once('exit', resolve));
     gnome?.stdin?.end();
     await closed;
@@ -93,43 +106,48 @@ describe.skipIf(!hasGnome)('GNOME Wayland 창 고정', () => {
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
 
-  test('Given 사용자가 옮겨 둔 메모 When 고정하고 해제하고 다시 고정 Then 창은 한 번도 움직이거나 사라지지 않는다', async () => {
-    const place = { x: 1290, y: 470 };
-    await expect.poll(async () => (await notes()).map((note) => note.solid)).toEqual([true]);
-    await ask('eval', `global.get_window_actors().map((actor) => actor.meta_window).find((win) => win.get_frame_rect().width === ${NOTE_WIDTH}).move_frame(true, ${place.x}, ${place.y})`);
-    await expect.poll(async () => (await notes())[0]).toMatchObject({ ...place, x11: false, above: false });
+  const place = (n: number, { x, y }: { x: number; y: number }) => ask('eval', `global.get_window_actors().map((actor) => actor.meta_window).filter((win) => win.get_frame_rect().width === ${NOTE_WIDTH}).sort((a, b) => a.get_stable_sequence() - b.get_stable_sequence())[${n}].move_frame(true, ${x}, ${y})`);
+  const shape = async () => (await notes()).map(({ x, y, above }) => ({ x, y, above })).sort((a, b) => a.x - b.x);
+  const press = ({ x, y }: { x: number; y: number }, [dx, dy]: readonly [number, number]) => ask('click', x + dx, y + dy);
+  /** 메뉴가 화면에 그려진 뒤 누른다. */
+  const togglePin = async (at: { x: number; y: number }) => {
+    const pixel = () => ask<number[]>('pixel', at.x + PIN[0], at.y + PIN[1] - 14).then(String);
+    const closed = await pixel();
+    await press(at, MORE);
+    await expect.poll(pixel).not.toBe(closed);
+    await press(at, PIN);
+    await expect.poll(pixel).toBe(closed);
+  };
 
-    const middleOf = async (name: string) => {
-      const box = await editor.getByRole(name === '더보기' ? 'button' : 'menuitemcheckbox', { name }).boundingBox();
-      if (!box) throw new Error(`${name} is not visible`);
-      return [place.x + box.x + box.width / 2, place.y + box.y + box.height / 2] as const;
-    };
-    const colorAt = async () => (await ask<number[]>('pixel', place.x + NOTE_WIDTH / 4, place.y + 360)).join(); // 메뉴와 글자가 닿지 않는 곳
-    // 고정 뒤 창은 호스트 프로세스에 있어 Playwright로 볼 수 없다. 같은 자리이므로 같은 화면 좌표를 누른다.
-    const more = await middleOf('더보기');
+  test('Given 화면 양 끝에 둔 메모 둘 When 고정하고 해제하고 다시 고정 Then 창은 한 번도 움직이거나 색이 바뀌지 않는다', async () => {
+    const [first, second] = NOTES;
     await expect.poll(() => ask('eval', '!Main.overview.visible && Main.actionMode === 1')).toBe(true);
-    const before = await colorAt();
-    await ask('click', ...more);
-    const pin = await middleOf('항상 위에 고정');
-
-    await ask('click', ...pin);
-    const colors: string[] = [];
-    const places: string[] = [];
-    await expect.poll(async () => { const now = await notes(); places.push(...now.map(({ x, y }) => `${x},${y}`)); colors.push(await colorAt()); return now.map((note) => [note.x11, note.solid]); }, { interval: 10, timeout: 10_000 }).toEqual([[true, true]]);
-    // 자리도 색도 처음부터 끝까지 하나다. 배경·불러오기 화면·반투명한 중간색·다른 테마가 한 번이라도 보이면 실패한다.
-    for (let i = 0; i < 20; i += 1) colors.push(await colorAt());
-    expect([...new Set(places)]).toEqual([`${place.x},${place.y}`]);
-    expect([...new Set(colors)]).toEqual([before]);
-    expect((await notes())[0]).toMatchObject({ ...place, above: true, focused: true, ordinary: true });
-
-    for (const above of [false, true]) {
-      await ask('click', ...more);
-      await ask('click', ...pin);
-      await expect.poll(async () => (await notes())[0].above).toBe(above);
-      expect(await notes()).toMatchObject([{ ...place, x11: true, solid: true }]);
+    for (const [n, note] of NOTES.entries()) {
+      await library.getByText(note.text).first().click();
+      await expect.poll(async () => (await notes()).filter((win) => win.solid && win.x11).length).toBe(n + 1);
+      await place(n, note.place);
     }
-    // 고정 창은 주 프로세스 테마를 실시간으로 따른다.
-    await app?.evaluate(({ nativeTheme }) => { nativeTheme.themeSource = nativeTheme.shouldUseDarkColors ? 'light' : 'dark'; });
-    await expect.poll(colorAt).not.toBe(before);
+    await expect.poll(shape).toEqual([{ ...first.place, above: false }, { ...second.place, above: false }]);
+    const colorAt = async () => (await ask<number[]>('pixel', second.place.x + NOTE_WIDTH / 4, second.place.y + 360)).join(); // 메뉴와 글자가 닿지 않는 곳
+    const empty = String(await ask<number[]>('pixel', 5, 1070));
+    await expect.poll(colorAt).not.toBe(empty); // 옮긴 화면이 그려진 뒤의 색
+    const before = await colorAt();
+    for (const above of [true, false, true]) {
+      await togglePin(second.place);
+      await expect.poll(shape).toEqual([{ ...first.place, above: false }, { ...second.place, above }]);
+      expect(await colorAt()).toBe(before);
+    }
+  });
+
+  test('Given 고정한 메모와 일반 메모 When 입력 직후 앱을 껐다 켬 Then 고정 메모는 제자리에 고정된 채 돌아오고 일반 메모는 열면 제자리에 뜬다', async () => {
+    const [first, second] = NOTES;
+    await press(second.place, [200, 300]);
+    await ask('type', 'xxxxdraft'); // 가상 키보드는 만들어진 뒤 첫 몇 글자를 놓칠 수 있다
+    await close();
+    await launch();
+    await expect.poll(shape).toEqual([{ ...second.place, above: true }]);
+    await expect.poll(() => library.getByText('draft').count()).toBeGreaterThan(0);
+    await library.getByText(first.text).first().click();
+    await expect.poll(shape).toEqual([{ ...first.place, above: false }, { ...second.place, above: true }]);
   });
 });

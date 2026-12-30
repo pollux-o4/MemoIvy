@@ -32,7 +32,7 @@ function silentHost() {
   return child;
 }
 
-function harness({ idleMs = 20, spawn } = {}) {
+function harness({ spawn } = {}) {
   const log = []; const lost = []; let spawned = 0; let child;
   const client = createPinHostClient({
     spawnHost: () => { spawned += 1; child = spawn ? spawn(spawned) : fakeHost(log); return child; },
@@ -40,53 +40,32 @@ function harness({ idleMs = 20, spawn } = {}) {
     handlers: {},
     isDark: () => true,
     onHostLost: (keys) => lost.push(...keys),
-    idleMs,
   });
   return { client, log, lost, spawns: () => spawned, child: () => child };
 }
 
-// 자원 회귀 방지: 고정 창이 없으면 호스트 프로세스를 띄우지 않는다.
-test('호스트는 첫 고정 때만 뜨고 여러 고정 창이 한 프로세스를 함께 쓴다', async () => {
+test('Given 미리 띄운 호스트 When 두 창을 열면 Then 새로 띄우지 않고 placement와 함께 한 프로세스를 쓴다', async () => {
   const h = harness();
-  assert.equal(h.spawns(), 0);
-  assert.equal(h.client.isRunning(), false);
-  await h.client.open('note', 'a', 'note:a', { size: { width: 1, height: 1 }, anchor: { origin: { x: 10, y: 20 } } });
-  await h.client.open('canvas', undefined, 'canvas', { size: { width: 1, height: 1 }, anchor: undefined });
+  h.client.warm();
+  const placement = { bounds: { x: 10, y: 20, width: 300, height: 200 }, pinned: true };
+  await h.client.open('note', 'a', 'note:a', placement).shown;
+  await h.client.open('canvas', undefined, 'canvas', undefined).shown;
   assert.equal(h.spawns(), 1);
   assert.equal(h.client.openCount(), 2);
   assert.deepEqual(h.log[0], ['theme', true]); // 창이 뜨기 전에 테마가 먼저 맞는다
-  assert.deepEqual(h.log[1], ['open', { kind: 'note', id: 'a', size: { width: 1, height: 1 }, anchor: { origin: { x: 10, y: 20 } } }]);
+  assert.deepEqual(h.log[1], ['open', { kind: 'note', id: 'a', placement }]);
 });
 
-test('마지막 고정 창이 사라지면 유휴 시간 뒤 호스트를 내린다', async () => {
-  const h = harness({ idleMs: 10 });
-  const win = await h.client.open('note', 'a', 'note:a', { width: 1, height: 1 });
-  win.close();
-  assert.equal(win.isDestroyed(), true);
-  await new Promise((resolve) => setTimeout(resolve, 40));
-  assert.equal(h.client.isRunning(), false);
-  assert.deepEqual(h.lost, []);
-});
-
-test('유휴 시간 안에 다시 고정하면 호스트를 재사용한다', async () => {
-  const h = harness({ idleMs: 50 });
-  (await h.client.open('note', 'a', 'note:a', {})).close();
-  await h.client.open('note', 'b', 'note:b', {});
-  await new Promise((resolve) => setTimeout(resolve, 70));
-  assert.equal(h.spawns(), 1);
-  assert.equal(h.client.isRunning(), true);
-});
-
-test('고정 창을 가진 호스트가 비정상 종료하면 잃은 창 키를 알린다', async () => {
+test('Given 메모 창을 가진 호스트가 있을 때 When 비정상 종료하면 Then 잃은 창 키를 알린다', async () => {
   const h = harness();
-  await h.client.open('note', 'a', 'note:a', {});
+  await h.client.open('note', 'a', 'note:a', {}).shown;
   h.child().crash();
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(h.lost, ['note:a']);
   assert.equal(h.client.isRunning(), false);
 });
 
-test('방송·종료 저장은 고정 창이 없으면 호스트를 깨우지 않는다', async () => {
+test('Given 메모 창이 없을 때 When 방송·종료 저장을 하면 Then 호스트를 깨우지 않는다', async () => {
   const h = harness();
   h.client.broadcast({ event: 'snapshot' });
   await h.client.flushAll();
@@ -94,31 +73,33 @@ test('방송·종료 저장은 고정 창이 없으면 호스트를 깨우지 �
 });
 
 // 계약: 시작 확인이 오지 않으면 그 호스트를 종료하고, 다음 고정은 새 호스트로 다시 시도한다.
-test('시작 시간 초과 호스트는 종료되고 다음 고정은 새로 띄운다', async () => {
+test('Given 시작 확인이 오지 않는 호스트일 때 When 시간 초과되면 Then 종료하고 다음 창은 새로 띄운다', async () => {
   const children = [];
   const h = harness({ spawn: (n) => { const c = n === 1 ? silentHost() : fakeHost([]); children.push(c); return c; } });
-  await assert.rejects(h.client.open('note', 'a', 'note:a', {}), { code: 'PIN_HOST_UNAVAILABLE' });
+  await assert.rejects(h.client.open('note', 'a', 'note:a', {}).shown, { code: 'PIN_HOST_UNAVAILABLE' });
   assert.equal(children[0].killed, true);
-  await h.client.open('note', 'a', 'note:a', {});
+  await h.client.open('note', 'a', 'note:a', {}).shown;
   assert.equal(h.spawns(), 2);
-});
-
-// 계약: 내리는 중인 호스트는 재사용하지 않는다. 그 종료를 기다린 뒤 새 호스트를 띄운다(프로필 잠금 경합 방지).
-test('유휴 종료 직후 고정은 종료를 기다려 새 호스트를 띄운다', async () => {
-  const h = harness({ idleMs: 1 });
-  (await h.client.open('note', 'a', 'note:a', {})).close();
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  await h.client.open('note', 'b', 'note:b', {});
-  assert.equal(h.spawns(), 2);
-  assert.equal(h.client.openCount(), 1);
-  assert.deepEqual(h.lost, []);
 });
 
 // 계약: 원격 창 닫힘은 창 관리자 목록 정리 콜백(onForget)으로 알린다.
-test('원격 창을 닫으면 목록 정리를 알린다', async () => {
+test('Given 원격 창이 열려 있을 때 When 닫으면 Then 목록 정리를 알린다', async () => {
   const forgotten = [];
   const client = createPinHostClient({ spawnHost: () => fakeHost([]), handlers: {}, onHostLost: () => {}, onForget: (key) => forgotten.push(key) });
-  (await client.open('note', 'a', 'note:a', {})).close();
+  const { window: win, shown } = client.open('note', 'a', 'note:a', {});
+  await shown;
+  win.close();
   assert.deepEqual(forgotten, ['note:a']);
   client.stop();
+});
+
+test('Given 아직 뜨는 중인 호스트 When 앱이 끝남 Then 바로 종료해 고아를 남기지 않고 다시 띄우지 않는다', async () => {
+  const starting = silentHost();
+  const h = harness({ spawn: () => starting });
+  h.client.warm();
+  await new Promise((resolve) => setImmediate(resolve));
+  h.client.stop();
+  assert.equal(starting.killed, true);
+  await assert.rejects(h.client.open('note', 'a', 'note:a').shown, { code: 'PIN_HOST_UNAVAILABLE' });
+  assert.equal(h.spawns(), 1);
 });

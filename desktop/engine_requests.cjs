@@ -1,5 +1,5 @@
 'use strict';
-// 엔진 요청 실행 규칙 SSoT: 렌더러 IPC와 고정 창 호스트 통로가 같은 검증·복구 옵션으로 엔진을 부른다.
+// 엔진 요청 실행 규칙 SSoT: 렌더러 IPC와 메모 창 호스트 통로가 같은 검증·복구 옵션으로 엔진을 부른다.
 
 const { validateRequest } = require('./ipc_validation.cjs');
 

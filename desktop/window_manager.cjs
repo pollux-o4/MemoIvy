@@ -8,20 +8,16 @@ const { RENDERER_FLUSH_TIMEOUT_MS } = require('./timeouts.cjs');
 // 창 고정(항상 위) 수준. 'floating'은 Windows·X11에서 일반 앱 창 위에 남는다.
 const PIN_LEVEL = 'floating';
 
-/** 같은 프로세스에서 고정을 켜고 끄는 기본 고정 전략. */
-const inProcessPinning = Object.freeze({
-  toggle(win) {
-    const next = !win.isAlwaysOnTop();
-    win.setAlwaysOnTop(next, PIN_LEVEL);
-    return next;
-  },
-});
+/** 창을 끄는 동안 자리 저장이 거듭되지 않도록 모으는 시간. */
+const LAYOUT_SETTLE_MS = 300;
+const noLayout = Object.freeze({ get: () => undefined, changed: () => {}, closed: () => {} });
 
 /**
  * 다중 BrowserWindow 생명주기·홈 자리 교체·초안 저장(flush) 조율을 맡는 Mediator.
  * 창 목록(windowByKey)은 이 프로세스가 아는 모든 창의 SSoT다. 다른 프로세스에 뜬 창은 같은 모양의 원격 창 Adapter로 등록한다.
- * - pinning: 고정 전략(Strategy). 기본은 같은 프로세스, Wayland에서는 고정 창 호스트로 옮긴다.
- * - homes: 홈 자리 교체·목록 복귀 결정을 맡길 곳. 고정 창 호스트는 주 프로세스에 위임한다.
+ * - hosting: 다른 프로세스에 열 창. 없으면 모두 여기에 연다. Wayland에서는 메모 창을 호스트에 연다(note_hosting).
+ * - layout: 메모 창 배치 기억(window_layout). placeOnScreen은 화면 밖 자리를 보정한다.
+ * - homes: 홈 자리 교체·목록 복귀 결정을 맡길 곳. 메모 창 호스트는 주 프로세스에 위임한다.
  * - peers: 이벤트 방송·종료 저장을 함께 받을 다른 프로세스(Observer).
  */
 function createWindowManager({
@@ -37,7 +33,9 @@ function createWindowManager({
   openExternal,
   getSnapshot = () => undefined,
   closeTimeoutMs = RENDERER_FLUSH_TIMEOUT_MS,
-  pinning = inProcessPinning,
+  hosting,
+  layout = noLayout,
+  placeOnScreen = (bounds) => bounds,
   homes,
   peers = { broadcast: () => {}, flushAll: async () => {} },
 }) {
@@ -104,6 +102,13 @@ function createWindowManager({
     return true;
   }
 
+  /** 지금 자리·크기·고정 여부를 기억하게 한다. 최대화 중이면 되돌아갈 크기다. */
+  function rememberLayout(win) {
+    if (win.isDestroyed()) return;
+    const key = keyOf(win);
+    if (key?.startsWith('note:')) layout.changed(key, { bounds: win.getNormalBounds(), pinned: win.isAlwaysOnTop() });
+  }
+
   async function flushWindow(win) {
     await flushRenderer(win);
     await flushEngine();
@@ -152,6 +157,7 @@ function createWindowManager({
         if (hide && !intent.replaced) win.hide();
         else {
           const { closingKey, visibleKeys } = closeContext(win);
+          rememberLayout(win);
           if (!intent.replaced && closingKey !== undefined) afterUserClose(closingKey, visibleKeys);
           permittedClose.add(win);
           win.close();
@@ -173,16 +179,17 @@ function createWindowManager({
     };
   }
 
-  function emitWindowState(win, overrides = {}) {
+  function emitWindowState(win) {
     if (win && !win.isRemote && !win.isDestroyed() && !win.webContents.isDestroyed()) {
-      win.webContents.send('memoivy:window-state', { ...windowState(win), ...overrides });
+      win.webContents.send('memoivy:window-state', windowState(win));
     }
   }
 
-  /** 사용자가 닫은 창 뒤에 목록을 다시 띄울지 정한다. 고정 창 호스트는 창 전체를 아는 주 프로세스에 맡긴다. */
+  /** 사용자가 닫은 창 뒤에 목록을 다시 띄울지 정한다. 메모 창 호스트는 창 전체를 아는 주 프로세스에 맡긴다. */
   function afterUserClose(closingKey, visibleKeys) {
-    if (homes) homes.closed(closingKey);
-    else if (shouldShowLibrary(closingKey, visibleKeys)) showLibrary();
+    if (homes) { homes.closed(closingKey); return; }
+    layout.closed(closingKey);
+    if (shouldShowLibrary(closingKey, visibleKeys)) showLibrary();
   }
 
   /** 다른 프로세스가 알린 창 닫힘을 주 프로세스 목록 규칙으로 처리한다. */
@@ -197,10 +204,12 @@ function createWindowManager({
     return undefined;
   }
 
-  async function toggleAlwaysOnTop(win) {
+  function toggleAlwaysOnTop(win) {
     if (!win || win.isDestroyed()) return false;
-    const next = await pinning.toggle(win, keyOf(win));
-    if (!win.isDestroyed()) emitWindowState(win);
+    const next = !win.isAlwaysOnTop();
+    win.setAlwaysOnTop(next, PIN_LEVEL);
+    emitWindowState(win);
+    rememberLayout(win);
     return next;
   }
 
@@ -209,13 +218,7 @@ function createWindowManager({
     windowByKey.set(key, remoteWindow);
   }
 
-  /** 창을 다른 프로세스로 옮길 때 넘길 모양. 크기는 그림자 여백을 포함한 최대화 전 값이다. */
-  function shapeOf(win) {
-    const { width, height } = win.getNormalBounds();
-    return { size: { width, height }, maximized: win.isMaximized() };
-  }
-
-  /** 창이 처음 표시될 때까지 기다린다. 창 이동은 새 창이 보인 뒤에 원래 창을 닫아 화면 공백을 없앤다. */
+  /** 창이 처음 표시될 때까지 기다린다. */
   function whenShown(win) {
     if (win.isDestroyed()) return Promise.reject(new Error('Window was destroyed before it was shown'));
     if (win.isVisible()) return Promise.resolve();
@@ -232,7 +235,14 @@ function createWindowManager({
     win.close();
   }
 
-  function createWindow(kind = 'library', id, { size, origin, alwaysOnTop = false, beforeShow } = {}) {
+  function createWindow(kind = 'library', id, placement) {
+    const key = windowKey(kind, id);
+    const existing = windowByKey.get(key);
+    if (hosting && kind === 'note' && (!existing || existing.isDestroyed())) { void hosting.open(kind, id, key); return undefined; }
+    return createLocalWindow(kind, id, placement);
+  }
+
+  function createLocalWindow(kind, id, placement) {
     const key = windowKey(kind, id);
     const existing = windowByKey.get(key);
     if (existing && !existing.isDestroyed()) {
@@ -243,11 +253,12 @@ function createWindowManager({
       return existing;
     }
     const options = windowFrame.options(windowKinds[kind], nativeTheme.shouldUseDarkColors);
+    const { bounds, pinned = false } = placement ?? layout.get(key) ?? {};
+    const place = bounds && placeOnScreen(bounds);
     const win = new BrowserWindow({
       ...options,
-      ...(size ? { width: Math.max(size.width, options.minWidth), height: Math.max(size.height, options.minHeight) } : {}),
-      ...origin,
-      ...(alwaysOnTop ? { alwaysOnTop: true } : {}),
+      ...(place ? { x: place.x, y: place.y, width: Math.max(place.width, options.minWidth), height: Math.max(place.height, options.minHeight) } : {}),
+      ...(pinned ? { alwaysOnTop: true } : {}),
       frame: false,
       show: false,
       webPreferences: {
@@ -268,15 +279,16 @@ function createWindowManager({
     const reveal = () => {
       if (win.isDestroyed()) return;
       win.show();
-      if (alwaysOnTop) {
+      if (pinned) {
         win.setAlwaysOnTop(true, PIN_LEVEL);
         emitWindowState(win);
       }
       windowFrame.afterShow(win);
       replaceOtherHome(key);
     };
-    const prepared = beforeShow?.(contents);
-    win.once('ready-to-show', () => { if (prepared) void prepared.then(reveal, reveal); else reveal(); });
+    win.once('ready-to-show', reveal);
+    let settling;
+    for (const name of ['move', 'resize']) win.on(name, () => { clearTimeout(settling); settling = setTimeout(() => rememberLayout(win), LAYOUT_SETTLE_MS); });
     const sendWindowState = () => { if (!contents.isDestroyed()) contents.send('memoivy:window-state', windowState(win)); };
     for (const name of ['maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen', 'always-on-top-changed']) win.on(name, sendWindowState);
     win.webContents.on('will-navigate', (event, target) => {
@@ -298,6 +310,7 @@ function createWindowManager({
       void requestWindowClose(win, { hide: kind === 'library' && hasOpenNote });
     });
     win.on('closed', () => {
+      clearTimeout(settling);
       windows.delete(win);
       approvedContents.delete(contents);
       if (windowByKey.get(key) === win) windowByKey.delete(key);
@@ -342,21 +355,18 @@ function createWindowManager({
 
   return {
     createWindow,
+    createLocalWindow,
     requestWindowClose,
     pruneDeletedNotes,
     broadcast,
     broadcastError,
     assertSender,
     ackFlush,
-    flushAll: () => Promise.all([...[...windows].map((win) => flushRenderer(win)), peers.flushAll()]),
-    flushRenderer,
+    flushAll: () => Promise.all([...[...windows].map((win) => { rememberLayout(win); return flushRenderer(win); }), peers.flushAll()]),
     windowState,
     toggleAlwaysOnTop,
     keyOf,
     adopt,
-    shapeOf,
-    /** 창을 옮기는 동안 원래 창에 고정 표시를 먼저 보여 준다. 실제 상태는 toggleAlwaysOnTop이 끝날 때 다시 알린다. */
-    previewPinned: (win) => emitWindowState(win, { alwaysOnTop: true }),
     whenShown,
     closeWithoutFlush,
     peerClosed,

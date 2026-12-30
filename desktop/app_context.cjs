@@ -1,5 +1,5 @@
 'use strict';
-// 프로세스 역할(주 프로세스·고정 창 호스트)이 함께 쓰는 시작 문맥 SSoT: 데이터·프로필 경로, 렌더러 주소, 허용 프레임, CSP.
+// 프로세스 역할(주 프로세스·메모 창 호스트)이 함께 쓰는 시작 문맥 SSoT: 데이터·프로필 경로, 렌더러 주소, 허용 프레임, CSP.
 
 const path = require('node:path');
 const { pathToFileURL, fileURLToPath } = require('node:url');

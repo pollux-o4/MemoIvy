@@ -6,9 +6,9 @@
 // renderer-process-limit은 BrowserWindow마다 새 BrowsingInstance가 생겨 재사용되지 않았다(e2e로 확인).
 // 네트워크 서비스: 앱은 로컬 렌더러만 불러 네트워크가 거의 없으므로 별도 유틸리티 프로세스 대신 메인 프로세스에서 돌린다(창 4개 기준 PSS 304→286MB 실측).
 // in-process-gpu는 약 5MB 절감에 그치고 GPU 장애가 메인을 함께 죽여 쓰지 않는다.
-// Wayland 색 관리: 켜 두면 같은 색이 XWayland 창과 1~2% 다르게 보여 고정하는 순간 색이 바뀐다(GNOME 실측 #413d2c ↔ #3f3a28). 끄면 두 창 모두 디자인 토큰 색 그대로다.
+// Wayland 색 관리: 켜 두면 같은 색이 XWayland 메모 창과 1~2% 다르게 보여 목록과 메모의 색이 어긋난다(GNOME 실측 #413d2c ↔ #3f3a28). 끄면 두 창 모두 디자인 토큰 색 그대로다.
 const PROCESS_MODEL_SWITCHES = [['process-per-site', ''], ['enable-features', 'NetworkServiceInProcess2'], ['disable-features', 'WaylandWpColorManagerV1']];
-// 자식 Electron 프로세스(고정 창 호스트)가 주 프로세스와 같은 실행 환경(Snap 등)에서 뜨도록 넘기는 스위치.
+// 자식 Electron 프로세스(메모 창 호스트)가 주 프로세스와 같은 실행 환경(Snap 등)에서 뜨도록 넘기는 스위치.
 const HOST_INHERITED_SWITCHES = ['no-sandbox'];
 
 function hasFlag(argv, key) {

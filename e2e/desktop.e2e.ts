@@ -166,44 +166,37 @@ describe('데스크톱 정합 작동 (합성 데이터 폴더)', () => {
     }
   });
 
-  // 검증: NOTE-001. Wayland 경로(MEMOIVY_PIN_HOST=1로 X11에서 재현): 고정한 창만 호스트 프로세스로 옮기고, 저장 전 초안을 잃지 않으며, 종료 뒤 호스트가 남지 않는다.
-  // 고정 창 호스트는 Linux XWayland 경로라 Linux에서만 검증한다(자식 프로세스 확인도 pgrep).
-  test.skipIf(process.platform !== 'linux')('고정 창은 호스트 프로세스로 옮겨지고 초안·종료 정리를 지킨다', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-pin-host-'));
+  // 검증: NOTE-001. Wayland 경로(MEMOIVY_PIN_HOST=1로 X11에서 재현): 메모 창은 호스트 프로세스 하나에 뜨고, 호스트가 죽으면 메모를 다시 열며, 종료 뒤 호스트가 남지 않는다.
+  // 메모 창 호스트는 Linux XWayland 경로라 Linux에서만 검증한다(자식 프로세스 확인도 pgrep). 자리·고정·초안은 e2e/gnome이 확인한다.
+  test.skipIf(process.platform !== 'linux')('메모 창은 호스트 프로세스에 뜨고 비정상 종료에서 되살아나며 고아를 남기지 않는다', async () => {
     const hostPids = (pid: number) => new Promise<number[]>((resolve) => {
       const ps = spawn('pgrep', ['-P', String(pid), '-f', 'memoivy-role=pin-host']);
       let out = '';
       ps.stdout.on('data', (chunk) => { out += chunk; });
       ps.on('exit', () => resolve(out.split('\n').filter(Boolean).map(Number)));
     });
+    const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-host-'));
+    const { app, library } = await launch(dir, { env: { MEMOIVY_PIN_HOST: '1' } });
     try {
-      const { app, library } = await launch(dir, { env: { MEMOIVY_PIN_HOST: '1' } });
       const mainPid = app.process().pid ?? 0;
-      expect(await hostPids(mainPid)).toEqual([]); // 고정 전에는 호스트를 띄우지 않는다
+      const localWindows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
       await library.getByRole('button', { name: 'New' }).click();
       await library.getByRole('menuitem', { name: /메모/ }).click();
-      const editor = await windowWith(app, '.editor-screen');
-      await editor.locator('.cm-content').click();
-      await editor.keyboard.type('고정 이동 초안');
-      // 자동 저장을 기다리지 않고 바로 고정한다: 이동 전 초안 저장 경로를 검증한다.
-      const started = Date.now();
-      await editor.getByRole('button', { name: '더보기' }).click();
-      await editor.getByRole('menuitemcheckbox', { name: '항상 위에 고정' }).click();
-      await expect.poll(() => editor.isClosed(), { timeout: 10_000 }).toBe(true);
-      // 성능 예산: 호스트 기동을 포함한 첫 고정 이동(가상 화면 기준 여유 있게).
-      expect(Date.now() - started).toBeLessThan(5_000);
-      const pins = await hostPids(mainPid);
-      expect(pins.length).toBe(1);
-      expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((win) => win.isAlwaysOnTop()))).toBe(false);
-      await expect.poll(() => library.locator('.note-card').filter({ hasText: '고정 이동 초안' }).count()).toBe(1);
+      await expect.poll(() => library.locator('.note-card').count()).toBe(1);
+      const [host] = await hostPids(mainPid);
+      expect(await localWindows()).toBe(1); // 목록만 주 프로세스에 있다
+      process.kill(host, 'SIGKILL');
+      await windowWith(app, '.editor-screen');
+      await library.getByRole('button', { name: 'New' }).click();
+      await library.getByRole('menuitem', { name: /메모/ }).click();
+      await expect.poll(() => hostPids(mainPid).then((pids) => pids.length)).toBe(1);
+      expect(await localWindows()).toBe(2);
+      const [next] = await hostPids(mainPid);
       await quit(app);
-      const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-      await expect.poll(() => alive(pins[0])).toBe(false); // 고아 호스트가 남지 않는다
-
-      const reopened = await launch(dir);
-      await expect.poll(() => reopened.library.locator('.note-card').filter({ hasText: '고정 이동 초안' }).count()).toBe(1);
-      await quit(reopened.app);
+      await expect.poll(() => alive(next)).toBe(false);
     } finally {
+      if (app.process().exitCode === null) await quit(app).catch(() => undefined);
       rmSync(dir, { recursive: true, force: true });
     }
   });

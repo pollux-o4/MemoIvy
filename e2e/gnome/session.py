@@ -66,6 +66,14 @@ def click(x, y):
         time.sleep(0.02)
 
 
+def type_text(text):
+    """영문 소문자를 실제 키 입력으로 넣는다."""
+    for char in text:
+        for pressed in (True, False):
+            session("NotifyKeyboardKeysym", "(ub)", ord(char), pressed)
+        time.sleep(0.01)
+
+
 def shot(x, y, width, height, path):
     call("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot", "ScreenshotArea", "(iiiibs)", x, y, width, height, False, path)
 
@@ -93,7 +101,7 @@ try:
     move(400, 400)  # 첫 이동이 가상 포인터 장치를 만든다. 앱보다 먼저 있어야 한다.
     getenv = "imports.gi.GLib.getenv"
     print(json.dumps({"display": shell_eval(f'{getenv}("DISPLAY")'), "xauthority": shell_eval(f'{getenv}("XAUTHORITY")'), "wayland": "memoivy-test"}), flush=True)
-    commands = {"eval": shell_eval, "move": move, "click": click, "shot": shot, "pixel": pixel}
+    commands = {"eval": shell_eval, "move": move, "click": click, "type": type_text, "shot": shot, "pixel": pixel}
     for line in sys.stdin:
         name, *args = json.loads(line)
         try:
