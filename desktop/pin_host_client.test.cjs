@@ -12,13 +12,13 @@ function fakeHost(log) {
   child.send = (m) => setImmediate(() => port.emit('message', structuredClone(m)));
   port.send = (m) => setImmediate(() => child.emit('message', structuredClone(m)));
   child.disconnect = () => { port.emit('disconnect'); setImmediate(() => child.emit('exit', 0)); };
+  child.kill = (signal) => { child.killedBy = signal; setImmediate(() => child.emit('exit', null, signal)); };
   child.crash = () => { port.emit('disconnect'); child.emit('exit', 1); };
   const hostChannel = createPeerChannel(port, {
     handlers: {
       theme: ({ dark }) => log.push(['theme', dark]),
       'window.open': (params) => log.push(['open', params]),
       'window.close': ({ key }) => log.push(['close', key]),
-      'host.quit': () => log.push(['quit']),
     },
   });
   setImmediate(() => hostChannel.notify('host.ready'));
@@ -97,6 +97,18 @@ test('Given 원격 창이 열려 있을 때 When 닫으면 Then 목록 정리를
   win.close();
   assert.deepEqual(forgotten, ['note:a']);
   client.stop();
+});
+
+// 계약: 호스트의 메인 스레드가 멈춰 있으면 알림도 통로 끊김도 처리하지 못한다. 종료를 호스트에 맡기지 않는다.
+test('Given 창을 띄운 호스트가 멈춰 응답하지 않을 때 When 앱이 끝남 Then 주 프로세스가 강제로 끝내고 창을 되살리지 않는다', async () => {
+  const h = harness();
+  await h.client.open('note', 'a', 'note:a', {}).shown;
+  h.child().disconnect = () => {};
+  h.client.stop();
+  assert.equal(h.child().killedBy, 'SIGKILL');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(h.lost, []);
+  assert.equal(h.client.isRunning(), false);
 });
 
 test('Given 아직 뜨는 중인 호스트 When 앱이 끝남 Then 바로 종료해 고아를 남기지 않고 다시 띄우지 않는다', async () => {

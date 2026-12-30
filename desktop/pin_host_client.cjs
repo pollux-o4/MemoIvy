@@ -27,8 +27,8 @@ function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () =>
     const exited = new Promise((resolve) => child.once('exit', resolve));
     let readyTimer;
     current.ready = new Promise((resolve, reject) => {
-      current.markReady = () => { clearTimeout(readyTimer); current.isReady = true; resolve(); };
-      readyTimer = setTimeout(() => { reject(unavailable('Pin host did not start')); retire(current); child.kill?.(); }, readyTimeoutMs);
+      current.markReady = () => { clearTimeout(readyTimer); resolve(); };
+      readyTimer = setTimeout(() => { reject(unavailable('Pin host did not start')); retire(current); child.kill('SIGKILL'); }, readyTimeoutMs);
       exited.then(() => { clearTimeout(readyTimer); reject(unavailable('Pin host exited before it was ready')); });
     });
     current.ready.catch(() => undefined);
@@ -42,7 +42,7 @@ function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () =>
       if (lost.length > 0) onHostLost(lost);
     });
     // IPC 오류는 살아 있는 호스트를 남길 수 있어 확실히 끝낸다. 정리는 exit 한 곳에서 한다.
-    child.once('error', () => child.kill?.());
+    child.once('error', () => child.kill('SIGKILL'));
     current.exited = exited;
     return current;
   }
@@ -72,12 +72,9 @@ function createPinHostClient({ spawnHost, handlers, onHostLost, onForget = () =>
     if (!current) return;
     retire(current);
     keys.clear();
-    // 호스트는 quit 알림이나 통로 끊김 중 먼저 오는 쪽으로 끝난다.
-    // 뜨는 중인 호스트는 아직 알림을 듣지 못해 남을 수 있고, 지킬 창도 없으므로 바로 끝낸다.
-    if (!current.isReady) { current.channel.close('Pin host stopped'); current.child.kill?.('SIGKILL'); return; }
-    current.channel.notify('host.quit');
+    // 뜨는 중이거나 멈춘 호스트는 종료 알림을 처리하지 못해 남는다. 초안은 flushAll이 이미 저장했으므로 바로 끝낸다.
     current.channel.close('Pin host stopped');
-    current.child.disconnect?.();
+    current.child.kill('SIGKILL');
   }
 
   function syncTheme() { host?.channel.notify('theme', { dark: isDark() }); }
