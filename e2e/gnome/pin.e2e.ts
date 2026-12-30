@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright';
-import { createServer, type ViteDevServer } from 'vite';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, test } from 'vitest';
 
 // 검증: NOTE-001. 실제 GNOME Wayland 합성기에서만 드러나는 메모 창 자리·고정을 격리된 가상 모니터에서 확인한다(사용자 화면에 창을 띄우지 않는다).
 // 창 좌표는 앱이 아니라 합성기에게 묻는다. GNOME Shell이 없는 환경(CI·Windows)은 건너뛴다.
@@ -35,7 +34,6 @@ const NOTES = [
 
 describe.skipIf(!hasGnome)('GNOME Wayland 메모 창', () => {
   let dir: string;
-  let vite: ViteDevServer | undefined;
   let gnome: ChildProcess | undefined;
   let app: ElectronApplication | undefined;
   let library: Page;
@@ -45,12 +43,6 @@ describe.skipIf(!hasGnome)('GNOME Wayland 메모 창', () => {
 
   beforeAll(async () => {
     dir = mkdtempSync(path.join(tmpdir(), 'memoivy-gnome-'));
-    expect(spawnSync('cargo', ['build', '--manifest-path', 'engine/Cargo.toml', '--locked'], { cwd: root, stdio: 'inherit' }).status).toBe(0);
-    vite = await createServer({ configFile: path.join(root, 'vite.config.ts'), server: { port: 0, watch: null } });
-    await vite.listen(0);
-    const address = vite.httpServer?.address();
-    if (!address || typeof address === 'string') throw new Error('Vite did not expose a test server port');
-
     const { WAYLAND_DISPLAY: _wayland, DISPLAY: _display, XAUTHORITY: _authority, ...inherited } = process.env;
     const runtime = path.join(dir, 'run');
     mkdirSync(runtime, { mode: 0o700 });
@@ -83,7 +75,7 @@ describe.skipIf(!hasGnome)('GNOME Wayland 메모 창', () => {
       app = await electron.launch({
         args: ['--ozone-platform=wayland', '.'], cwd: root,
         colorScheme: null, // Playwright 기본값(밝게)은 주 프로세스 창에만 적용돼 호스트 창과 다른 테마로 보인다
-        env: { ...env, DISPLAY: session.display, XAUTHORITY: session.xauthority, WAYLAND_DISPLAY: session.wayland, SNAP_USER_DATA: '', MEMOIVY_DATA_DIR: path.join(dir, 'data'), MEMOIVY_RENDERER_URL: `http://127.0.0.1:${address.port}` } as Record<string, string>,
+        env: { ...env, DISPLAY: session.display, XAUTHORITY: session.xauthority, WAYLAND_DISPLAY: session.wayland, SNAP_USER_DATA: '', MEMOIVY_DATA_DIR: path.join(dir, 'data'), MEMOIVY_RENDERER_URL: inject('rendererUrl') } as Record<string, string>,
       });
       library = await app.firstWindow();
       await library.getByText(NOTES[0].text).first().waitFor();
@@ -102,7 +94,6 @@ describe.skipIf(!hasGnome)('GNOME Wayland 메모 창', () => {
     const closed = gnome?.exitCode === null && new Promise((resolve) => gnome?.once('exit', resolve));
     gnome?.stdin?.end();
     await closed;
-    await vite?.close();
     if (dir) rmSync(dir, { recursive: true, force: true });
   });
 
