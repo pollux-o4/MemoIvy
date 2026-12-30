@@ -1,0 +1,6 @@
+.window-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--memoivy-bg); }
+.shell-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* 잠깐이면 자리 표시로 충분하다. 길어질 때만 무엇을 기다리는지 글로 알린다. */
+.shell-status { position: absolute; inset: auto 0 20px; color: var(--memoivy-muted); font-size: 12px; text-align: center; opacity: 0; animation: shell-status 200ms ease-out 1.2s forwards; }
+@keyframes shell-status { to { opacity: 1; } }
+.window-shell.is-stalled .is-placeholder { animation: none; opacity: .5; }

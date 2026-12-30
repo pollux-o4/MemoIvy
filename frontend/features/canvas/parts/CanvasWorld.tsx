@@ -19,7 +19,7 @@ export type WorldConnect = { from: CanvasPoint; to: CanvasPoint; target?: Canvas
  * 가지 초점 흐림은 world의 has-focus가 정하고 카드·선은 가지 안인지만 받는다.
  */
 export const CanvasWorld = memo(function CanvasWorld(o: {
-  camera: Camera; notes: Note[]; allNotes: Note[]; scope: string | null; positions: Record<string, CanvasPoint>;
+  camera: Camera; moving: boolean; notes: Note[]; allNotes: Note[]; scope: string | null; positions: Record<string, CanvasPoint>;
   selected: string[]; focus?: ReadonlySet<string>; quiet: readonly string[]; dropTarget: string | null;
   connect: WorldConnect | null; guides: SnapGuide[]; linkStyle: LinkStyle; sampleForLink: LinkSampler; actions: CardActions;
 }) {
@@ -28,7 +28,7 @@ export const CanvasWorld = memo(function CanvasWorld(o: {
   const heights = useCardHeights(world);
   return <>
     <div className="canvas-grid" aria-hidden="true" style={gridStyle(camera) as CSSProperties}/>
-    <div ref={world} className={`canvas-world${o.focus ? ' has-focus' : ''}`} style={{ transform: `translate(${-camera.x * camera.zoom}px, ${-camera.y * camera.zoom}px) scale(${camera.zoom})` }}>
+    <div ref={world} data-moving={o.moving || undefined} className={`canvas-world${o.focus ? ' has-focus' : ''}`} style={{ transform: `translate(${-camera.x * camera.zoom}px, ${-camera.y * camera.zoom}px) scale(${camera.zoom})` }}>
       <CanvasLinks notes={o.notes} allNotes={o.allNotes} scope={o.scope} positions={o.positions} heights={heights} zoom={camera.zoom} selected={o.selected} sampleForLink={o.sampleForLink} linkStyle={o.linkStyle} focus={o.focus}/>
       <WorldCards notes={o.notes} positions={o.positions} selected={o.selected} focus={o.focus} quiet={o.quiet}
         dropTarget={o.dropTarget} linkTarget={o.connect?.targetId} actions={o.actions}/>

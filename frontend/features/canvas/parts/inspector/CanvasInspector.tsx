@@ -11,6 +11,7 @@ import { InspectorOutline } from './InspectorOutline';
 import type { OutlineRow } from '../../model/links/types';
 import { canvasTitle } from '../../model/labels';
 import { InspectorPrimary } from './InspectorPrimary';
+import { t } from '../../../../shared/i18n';
 
 /**
  * 선택한 카드 하나의 드로어. 위에서 아래로 "무엇인가(이름·소개) → 지금 어떤가·바로 할 일 → 어디와 이어지나 → 어디에 두나 → 삭제".
@@ -46,13 +47,13 @@ export const CanvasInspector = memo(function CanvasInspector({ note, notes, proj
   const treeParent = showOutline ? outlineParent(outline.rows, note.id) : undefined;
   const alsoFrom = useMemo(() => showOutline ? notes.filter((item) => item.id !== treeParent && item.canvas.next.includes(note.id)).map((item) => item.id) : [], [showOutline, notes, note.id, treeParent]);
   useEffect(() => { if (renameRequest) { titleRef.current?.focus(); titleRef.current?.select(); } }, [renameRequest]);
-  return <aside className="canvas-inspector floating" aria-label={project ? '선택한 프로젝트' : '선택한 메모'}>
+  return <aside className="canvas-inspector floating" aria-label={project ? t('inspector.project') : t('inspector.note')}>
     <InspectorIdentity key={note.id} note={note} titleRef={titleRef} revision={revision} onSaveText={(text, base, origin) => onSaveText(note, text, base, origin)} onToggleTask={(line) => onToggleTask(note, line)} onColor={(color) => onColor(note, color)} onClose={onClose} onExternal={onExternal}/>
     <InspectorPrimary note={note} childCount={progress.children(note.id).length} tasks={hasTasks ? tasks : undefined} onAction={{ open: () => onOpen(note), openAsNote: () => onOpenAsNote(note) }} onToggleDone={onToggleDone}/>
     <InspectorLinks note={note} notes={notes} incomingInOutline={showOutline} childrenInOutline={showOutline ? directChildren(outline.rows, note.id) : undefined} onSelect={onSelect} openLinkPicker={openLinkPicker} onToggleLink={onToggleLink} onSignal={onSignal} onAddBranch={onAddBranch}/>
     {showOutline && <InspectorOutline rows={outline.rows} current={note.id} alsoFrom={alsoFrom} onSelect={onSelect} onUnlink={(id) => onToggleLink(note, id)} onIndent={outline.onIndent} onOutdent={outline.onOutdent} onMove={outline.onMove} onShift={outline.onShift}
       labelOf={(id) => { const item = byId.get(id); return item ? canvasTitle(item) : id; }}/>}
     <InspectorOrganize projects={projects} onLift={onLift} onMoveInto={onMoveInto}/>
-    <footer><button className="inspector-delete" title="삭제 · Delete" onClick={onDelete}>{project ? '프로젝트 삭제…' : '메모 삭제…'}</button></footer>
+    <footer><button className="inspector-delete" title={t('inspector.deleteTitle')} onClick={onDelete}>{project ? t('inspector.deleteProject') : t('inspector.deleteNote')}</button></footer>
   </aside>;
 });

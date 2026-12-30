@@ -1,0 +1,250 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { describe, expect, test } from 'vitest';
+import { launch, quit, rendererUrl, settle, windowWith } from './support/app';
+
+describe('캔버스 연결', () => {
+  test('CANVAS-005 · 캔버스 손잡이 누르기: 고르기 상태에서 카드를 누르면 연결만 는다', async () => {
+    const browser = await chromium.launch();
+    try {
+      const canvas = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1400, height: 900 } });
+      await canvas.goto(`${rendererUrl}/?window=canvas`);
+      await canvas.locator('.canvas-link').first().waitFor();
+      const links = () => canvas.locator('.canvas-link').count();
+      const cards = () => canvas.locator('[data-note-id]').count();
+      const [links0, cards0] = [await links(), await cards()];
+      const from = canvas.locator('[data-note-id]').filter({ hasText: '아이디어를 모으고' });
+      const to = canvas.locator('[data-note-id]').filter({ hasText: '오늘의 작은 기록' });
+      const center = async (locator: typeof from) => { const b = await locator.boundingBox(); if (!b) throw new Error('보이지 않는 요소'); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+      const c = await center(from); await canvas.mouse.move(c.x, c.y);
+      const h = await center(from.locator('.card-branch') as typeof from); await canvas.mouse.click(h.x, h.y);
+      await expect.poll(() => canvas.locator('.canvas-pick-hint').count()).toBe(1);
+      const t = await center(to); await canvas.mouse.click(t.x, t.y);
+      await expect.poll(links).toBe(links0 + 1);
+      expect(await cards()).toBe(cards0);
+      expect(await canvas.locator('.canvas-pick-hint').count()).toBe(0);
+    } finally { await browser.close(); }
+  });
+
+  test('CANVAS-005 · 캔버스 마우스 가지: 손잡이 누르기·빈 곳에 놓기·카드에 놓기', async () => {
+    const { app, library } = await launch();
+    await library.getByRole('button', { name: '캔버스 열기' }).first().click();
+    const canvas = await windowWith(app, '.canvas-screen');
+    const cards = canvas.locator('[data-note-id]');
+    const ids = () => cards.evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.noteId ?? ''));
+    const linkCount = () => canvas.locator('.canvas-link').count();
+    const before = await ids();
+    await canvas.getByRole('button', { name: 'New' }).click();
+    await canvas.getByRole('menuitem', { name: /메모/ }).click();
+    await expect.poll(async () => (await ids()).length).toBe(before.length + 1);
+    const root = (await ids()).find((id) => !before.includes(id)) ?? '';
+    const card = (id: string) => canvas.locator(`[data-note-id="${id}"]`);
+    const handle = (id: string) => card(id).locator('.card-branch');
+    const box = async (locator: ReturnType<typeof card>) => { const found = await locator.boundingBox(); if (!found) throw new Error('보이지 않는 요소'); return found; };
+    const tapHandle = async (id: string) => { await hoverCard(id); const found = await box(handle(id)); await canvas.mouse.click(found.x + found.width / 2, found.y + found.height / 2); };
+    const hoverCard = async (id: string) => { const found = await box(card(id)); await canvas.mouse.move(found.x + found.width / 2, found.y + found.height / 2); };
+    // 새 카드는 골라지며 인스펙터가 열리고 카메라가 따라간다. 다음 조작 전에 선택을 풀고 전체를 보이게 한 뒤 멈출 때까지 기다린다.
+    const overview = async () => {
+      // 선택이 없을 때 Esc는 창을 닫으므로 인스펙터가 열려 있을 때만 누른다.
+      // 이름 칸에 포커스가 있으면 첫 Esc는 포커스만 푼다.
+      for (let i = 0; i < 3 && await canvas.locator('.canvas-inspector').count(); i += 1) await canvas.locator('.canvas-screen').press('Escape');
+      await canvas.getByRole('button', { name: '전체 보기' }).click();
+      await settle(canvas);
+    };
+    await overview();
+    // 누르기: 바로 만들지 않고 고르기 상태가 된다. Esc는 취소, 빈 곳을 누르면 그 자리에 하위 가지.
+    const links0 = await linkCount();
+    const hint = canvas.locator('.canvas-pick-hint');
+    await tapHandle(root);
+    await expect.poll(() => hint.count()).toBe(1);
+    expect((await ids()).length).toBe(before.length + 1);
+    await canvas.keyboard.press('Escape');
+    await expect.poll(() => hint.count()).toBe(0);
+    await tapHandle(root);
+    // 빈 곳: 보드 자체가 맞는 점을 찾는다(카드·패널 위를 누르면 연결이나 다른 동작이 된다).
+    const empty = await canvas.locator('.canvas-board').evaluate((board) => {
+      const r = board.getBoundingClientRect();
+      for (let y = r.top + 60; y < r.bottom - 80; y += 40) for (let x = r.left + 40; x < r.right - 40; x += 40) {
+        if (document.elementFromPoint(x, y) === board) return { x, y };
+      }
+      throw new Error('빈 곳 없음');
+    });
+    await canvas.mouse.click(empty.x, empty.y);
+    await expect.poll(async () => (await ids()).length).toBe(before.length + 2);
+    await expect.poll(linkCount).toBe(links0 + 1);
+    await expect.poll(() => hint.count()).toBe(0);
+    await overview();
+    // 빈 곳에 놓기: 끄는 동안 미리보기 선이 보이고, 놓은 자리에 새 가지가 생긴다.
+    await hoverCard(root);
+    const start = await box(handle(root));
+    await canvas.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await canvas.mouse.down();
+    await canvas.mouse.move(start.x + 60, start.y + 240, { steps: 8 });
+    await expect.poll(() => canvas.locator('.canvas-connect-preview path').count()).toBe(1);
+    await canvas.mouse.up();
+    await expect.poll(async () => (await ids()).length).toBe(before.length + 3);
+    await expect.poll(linkCount).toBe(links0 + 2);
+    await expect.poll(() => canvas.locator('.canvas-connect-preview').count()).toBe(0);
+    await overview();
+    // 카드에 놓기: 새 카드 없이 연결만 는다.
+    const [first, second] = (await ids()).filter((id) => !before.includes(id) && id !== root);
+    await hoverCard(second);
+    const from = await box(handle(second));
+    const to = await box(card(first));
+    await canvas.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await canvas.mouse.down();
+    await canvas.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await expect.poll(() => card(first).getAttribute('class')).toContain('link-target');
+    await canvas.mouse.up();
+    await expect.poll(linkCount).toBe(links0 + 3);
+    expect((await ids()).length).toBe(before.length + 3);
+    await overview();
+    await quit(app);
+  });
+
+  test('CANVAS-005 · 캔버스 연결선: 표본 데이터의 화살촉이 카드·프로젝트 종이 더미에 가리지 않는다', async () => {
+    // 개발 표본(펼친 미리보기·프로젝트·순환·여럿→한)으로 연결선 끝을 화면에서 직접 검사한다.
+    const { sampleNotes } = createRequire(import.meta.url)('../tools/dev-data/sample_notes.cjs') as { sampleNotes: (names?: string[]) => unknown[] };
+    const sampleDir = mkdtempSync(path.join(tmpdir(), 'memoivy-e2e-sample-'));
+    writeFileSync(path.join(sampleDir, 'notes.json'), JSON.stringify(sampleNotes(['linkCases', 'linkEdgeCases'])));
+    const { app, library } = await launch(sampleDir);
+    try {
+      await library.getByRole('button', { name: '캔버스 열기' }).first().click();
+      const canvas = await windowWith(app, '.canvas-screen');
+      await expect.poll(() => canvas.locator('.canvas-link path').count()).toBeGreaterThan(10);
+      const checklist = canvas.getByRole('article', { name: '펼치면 길어지는 메모 카드' });
+      const footerIsSeparated = () => checklist.evaluate((card) => {
+        const tasks = card.querySelector('.canvas-card-meta small')?.getBoundingClientRect();
+        const links = card.querySelector('footer button')?.getBoundingClientRect();
+        return Boolean(tasks && links && tasks.right < links.left);
+      });
+      await expect.poll(footerIsSeparated).toBe(true);
+      await settle(canvas);
+      // 전체 보기 버튼이 실제로 카메라를 옮긴다(클릭 이벤트가 '선택만 맞추기' 인자로 새던 회귀 방지).
+      const zoomOf = () => canvas.locator('.canvas-world').evaluate((item) => (item as HTMLElement).style.transform);
+      const fitted = await zoomOf();
+      await canvas.getByRole('button', { name: '축소', exact: true }).click();
+      await expect.poll(zoomOf).not.toBe(fitted);
+      await settle(canvas);
+      await canvas.getByRole('button', { name: '전체 보기' }).click();
+      await expect.poll(zoomOf).toBe(fitted);
+      await settle(canvas);
+      // 포인터가 움직여도 접힌 카드의 조작 영역은 같은 화면 좌표를 유지한다.
+      const branchHandle = checklist.locator('.card-branch');
+      const disclosure = checklist.locator('.preview-disclosure .disclosure');
+      const clippedTask = checklist.locator('button[aria-label="펼친 미리보기 줄 4"]');
+      expect(await clippedTask.evaluate((button: HTMLButtonElement) => {
+        button.focus();
+        return document.activeElement !== button && Boolean(button.closest('[inert]'));
+      })).toBe(true);
+      const controlBounds = async () => Promise.all([branchHandle.boundingBox(), disclosure.boundingBox()]);
+      const restingControls = await controlBounds();
+      await disclosure.hover();
+      await branchHandle.hover();
+      await branchHandle.evaluate(async (button) => {
+        await Promise.all(button.getAnimations({ subtree: true }).map((animation) => animation.finished));
+      });
+      expect(await controlBounds()).toEqual(restingControls);
+      expect(await disclosure.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        const scale = rect.width / 28;
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const points = [[rect.left - 2 * scale, y], [rect.right + 2 * scale, y],
+          [x, rect.top - 5 * scale], [x, rect.bottom + 5 * scale]];
+        return points.map(([px, py]) => { const hit = document.elementFromPoint(px, py); return button.contains(hit) || hit?.className; });
+      })).toEqual([true, true, true, true]);
+      /**
+       * 화면 안의 화살촉 끝이 카드·종이 더미 사각형 안이면 가린 것(선 층은 카드 아래라 겹치면 안 보인다).
+       * 종이 더미는 pointer-events가 없어 elementFromPoint로는 못 잡으므로 사각형으로 판정한다.
+       */
+      const hiddenTips = () => canvas.evaluate(() => {
+        const covers = [...document.querySelectorAll<HTMLElement>('.canvas-world > .canvas-note, .canvas-fan-sheet')]
+          .filter((item) => getComputedStyle(item).opacity !== '0').map((item) => ({ rect: item.getBoundingClientRect(), label: item.closest('.canvas-fan') ? 'fan' : item.querySelector('h3')?.textContent ?? '' }));
+        const hidden: string[] = [];
+        let visible = 0;
+        for (const path of document.querySelectorAll<SVGPathElement>('.canvas-link > path')) {
+          const length = path.getTotalLength();
+          const matrix = path.getScreenCTM();
+          if (length < 2 || !matrix) continue;
+          const end = path.getPointAtLength(length);
+          const back = path.getPointAtLength(length - 1);
+          // 화살촉 끝: 선 끝에서 진행 방향으로 marker 길이(viewBox 8-2=6 × 5.4/10 × 선 굵기)만큼.
+          const reach = 6 * 0.54 * Number.parseFloat(path.getAttribute('stroke-width') ?? '1.5');
+          const tip = { x: end.x + (end.x - back.x) * reach, y: end.y + (end.y - back.y) * reach };
+          const x = tip.x * matrix.a + tip.y * matrix.c + matrix.e;
+          const y = tip.x * matrix.b + tip.y * matrix.d + matrix.f;
+          if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+          visible += 1;
+          const cover = covers.find(({ rect }) => x > rect.left + 1 && x < rect.right - 1 && y > rect.top + 1 && y < rect.bottom - 1);
+          if (cover) hidden.push(`${Math.round(tip.x)},${Math.round(tip.y)} ← ${cover.label}`);
+        }
+        return { visible, hidden };
+      });
+      const atStart = await hiddenTips();
+      expect(atStart.visible).toBeGreaterThan(15);
+      expect(atStart.hidden).toEqual([]);
+      // 펼친 미리보기: 본문을 펼친 카드도 아래 연결점이 카드 밖에 남는다.
+      // 축소 화면에서는 버튼이 겹쳐 좌표 클릭이 다른 카드에 갈 수 있어 요소에 직접 누른다.
+      await canvas.locator('.preview-disclosure .disclosure').evaluateAll((items) => { for (const item of items) (item as HTMLButtonElement).click(); });
+      await expect.poll(() => canvas.locator('.canvas-note.is-expanded').count()).toBeGreaterThan(0);
+      // 늘어나는 모션이 끝난 뒤(카드 높이가 두 번 연속 같을 때) 판정한다. 모션 중간에 보면 가림을 놓친다.
+      const heightsNow = () => canvas.locator('.canvas-world > .canvas-note').evaluateAll((items) => items.map((item) => (item as HTMLElement).offsetHeight).join());
+      let previous = '';
+      await expect.poll(async () => { const now = await heightsNow(); const same = now === previous; previous = now; return same; }, { intervals: [150] }).toBe(true);
+      expect((await hiddenTips()).hidden).toEqual([]);
+      expect(await footerIsSeparated()).toBe(true);
+      const firstTask = checklist.getByRole('checkbox', { name: '펼친 미리보기 줄 1', exact: true });
+      const secondTask = checklist.getByRole('checkbox', { name: '펼친 미리보기 줄 2', exact: true });
+      await firstTask.click();
+      await expect.poll(() => firstTask.getAttribute('aria-checked')).toBe('true');
+      expect(await secondTask.getAttribute('aria-checked')).toBe('false');
+      expect(await checklist.locator('.canvas-card-meta').textContent()).toBe('할 일 1/8');
+      expect(await checklist.getAttribute('class')).not.toContain('selected');
+      await checklist.getByRole('heading').click();
+      const inspectorTask = canvas.locator('.canvas-inspector').getByRole('checkbox', { name: '펼친 미리보기 줄 1', exact: true });
+      await expect.poll(() => inspectorTask.getAttribute('aria-checked')).toBe('true');
+      await inspectorTask.press('Space');
+      await expect.poll(() => firstTask.getAttribute('aria-checked')).toBe('false');
+      await secondTask.click();
+      await expect.poll(() => secondTask.getAttribute('aria-checked')).toBe('true');
+      const savedTask = await canvas.evaluate(async () => {
+        const result = await window.memoivy?.request('snapshot');
+        return result?.snapshot?.notes.find((note) => note.text.startsWith('펼치면 길어지는 메모'));
+      });
+      expect(savedTask?.text).toContain('- [ ] 펼친 미리보기 줄 1\n- [x] 펼친 미리보기 줄 2');
+      expect(savedTask?.canvas.done).toBe(false);
+      expect(app.windows().filter((page) => page.url().includes('window=note'))).toHaveLength(0);
+      // 여러 부모: 가지 개요는 한 갈래 나무 + "다른 곳에서도 이어짐"으로 나머지 부모를 모두 보이고, 연결 칸은 같은 부모를 되풀이하지 않는다.
+      await canvas.locator('.canvas-note', { hasText: '여러 곳에서 모이는 메모' }).click();
+      await canvas.keyboard.press('Control+l');
+      const linkPicker = canvas.getByRole('menu', { name: '연결할 다음 메모' });
+      await linkPicker.waitFor({ state: 'visible' });
+      await expect.poll(() => linkPicker.locator('[role="menuitem"]:focus').count()).toBe(1);
+      await canvas.keyboard.press('Escape');
+      await linkPicker.waitFor({ state: 'hidden' });
+      expect(await canvas.getByRole('button', { name: '다음 메모 연결', exact: true }).evaluate((button) => button === document.activeElement)).toBe(true);
+      const also = canvas.locator('.outline-also .inspector-chip');
+      const dimmed = canvas.locator('.has-focus > .canvas-note:not(.in-focus)').first();
+      await expect.poll(() => dimmed.evaluate((card) => getComputedStyle(card, '::after').opacity)).toBe('0.62');
+      expect(await dimmed.evaluate((card) => getComputedStyle(card).opacity)).toBe('1');
+      const inOutline = await canvas.locator('.inspector-outline [data-row]').count();
+      await expect.poll(() => also.count()).toBeGreaterThan(0);
+      expect(inOutline).toBeGreaterThan(1);
+      expect(await also.count()).toBe(3); // 갈래 4개 중 나무 부모 1을 뺀 나머지
+      expect(await canvas.locator('[aria-label="이전 메모"] .inspector-chip').count()).toBe(0);
+      await expect.poll(() => canvas.locator('.outline-merge').textContent()).toBe('+3');
+      const outlineHelp = canvas.getByRole('button', { name: '가지 개요 단축키' });
+      await outlineHelp.click();
+      await expect.poll(() => canvas.locator('.reveal.is-open #outline-shortcuts kbd').count()).toBe(4);
+      await outlineHelp.click();
+      await expect.poll(() => canvas.locator('.reveal.is-open #outline-shortcuts').count()).toBe(0);
+    } finally {
+      await quit(app);
+      rmSync(sampleDir, { recursive: true, force: true });
+    }
+  });
+});

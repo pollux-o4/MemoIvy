@@ -12,6 +12,14 @@ function runEngineRequest(engine, op, params) {
   return engine.request(op, params, { recover: true, markFailureOnTransportError: true });
 }
 
+/**
+ * 창의 첫 화면에 쓸 스냅숏(PERF-003). 이미 받은 최신 상태가 있으면 엔진에 다시 묻지 않는다.
+ * 창은 구독을 시작한 뒤 스냅숏을 한 번 더 요청하므로, 그 사이의 변경도 놓치지 않는다.
+ */
+async function openingSnapshot(engine) {
+  return engine.snapshot() ?? (await runEngineRequest(engine, 'snapshot', {})).snapshot;
+}
+
 /** 사용자가 고른 파일 가져오기. 경로 선택은 호출한 프로세스의 대화상자가 맡는다. */
 function runLegacyImport(engine, filePath) {
   if (typeof filePath !== 'string' || filePath.length === 0 || filePath.length > 4096) throw new TypeError('Invalid import path');
@@ -20,4 +28,4 @@ function runLegacyImport(engine, filePath) {
 
 const toEnvelope = (error) => ({ __memoivyError: { code: error.code || 'ENGINE_ERROR', message: error.message, snapshot: error.snapshot } });
 
-module.exports = { runEngineRequest, runLegacyImport, toEnvelope };
+module.exports = { runEngineRequest, openingSnapshot, runLegacyImport, toEnvelope };

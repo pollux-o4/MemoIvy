@@ -3,9 +3,9 @@ import type { DesktopBridge, WindowState } from './engine_contract';
 import { useWindowState } from './useWindowState';
 
 /** GTK .memoivy-window 상태: 비활성(backdrop)이면 제목을 흐리게, 최대화면 모서리·그림자를 없앤다. 창 상태는 메인 프로세스가 알린다. */
-export function useWindowFrame(bridge: Pick<DesktopBridge, 'onWindowState'>): string {
+export function useWindowFrame(bridge: Pick<DesktopBridge, 'onWindowState'>, initial?: WindowState): string {
   const [focused, setFocused] = useState(() => typeof document === 'undefined' || document.hasFocus());
-  const state = useWindowState(bridge);
+  const state = useWindowState(bridge, initial);
   useEffect(() => {
     const focus = () => setFocused(true);
     const blur = () => setFocused(false);

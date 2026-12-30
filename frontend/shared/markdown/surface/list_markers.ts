@@ -1,5 +1,6 @@
 import { Decoration, WidgetType, type EditorView } from '@codemirror/view';
 import { type BlockLine, blockLineAt, createBlockScanner, type ListItem as Item, type TaskState, taskBoxOffset } from '../list_item';
+import { t } from '../../i18n';
 
 /** GTK live_editor: 표식 칸 24px(깊이마다 추가), 표식과 본문 사이 6px, 글머리표 •◦▪. */
 const GUTTER = 24;
@@ -31,9 +32,9 @@ class BulletWidget extends MarkerWidget {
 }
 
 const TASK_VIEW: Record<TaskState, { className: string; checked: string; label: string }> = {
-  ' ': { className: '', checked: 'false', label: '할 일' },
-  x: { className: ' is-checked', checked: 'true', label: '할 일 완료됨' },
-  '/': { className: ' is-doing', checked: 'mixed', label: '진행 중인 할 일' },
+  ' ': { className: '', checked: 'false', label: t('task.todo') },
+  x: { className: ' is-checked', checked: 'true', label: t('task.done') },
+  '/': { className: ' is-doing', checked: 'mixed', label: t('task.doing') },
 };
 /** 슬롯이 지금 그리는 위젯. 상태만 바뀌면 DOM을 재사용하므로 클릭은 최신 위젯을 읽는다. */
 const currentTask = new WeakMap<HTMLElement, TaskWidget>();

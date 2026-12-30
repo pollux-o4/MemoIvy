@@ -1,4 +1,5 @@
 import type { Asset, Note } from '../../shared/engine_contract';
+import { t } from '../../shared/i18n';
 
 export function reference(asset: Pick<Asset, 'id'>) { return `![](asset:${asset.id})`; }
 
@@ -7,9 +8,9 @@ export function readableBytes(bytes: number) {
 }
 
 export function daysAgo(at: number | undefined, now = Date.now() / 1000) {
-  if (!at) return '오늘';
+  if (!at) return t('time.today');
   const days = Math.floor((now - at) / 86_400);
-  return days <= 0 ? '오늘' : days === 1 ? '어제' : `${days}일 전`;
+  return days <= 0 ? t('time.today') : days === 1 ? t('time.yesterday') : t('time.daysAgo', { count: days });
 }
 
 export function usersByAsset(notes: Pick<Note, 'id' | 'text' | 'modified'>[]) {

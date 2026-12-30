@@ -4,6 +4,7 @@
 
 const { createPeerChannel } = require('./peer_channel.cjs');
 const { createRemoteEngine } = require('./remote_engine.cjs');
+const { openingSnapshot } = require('./engine_requests.cjs');
 const { reachable } = require('./window_layout.cjs');
 const { addTouchpadInertia } = require('./touchpad_inertia.cjs');
 const { windowKey } = require('./window_policy.cjs');
@@ -13,7 +14,11 @@ function runPinHost({ electron, context, windowFrame, windowKinds, preloadPath, 
   let manager;
   const channel = createPeerChannel(process, {
     handlers: {
-      'window.open': ({ kind, id, placement }) => manager.whenShown(manager.createWindow(kind, id, placement)),
+      'window.open': async ({ kind, id, placement }) => {
+        // 창 주소에 실을 언어를 알려면 데이터가 먼저 있어야 한다(UI-003). 받지 못해도 창은 연다.
+        await openingSnapshot(engine).catch(() => undefined);
+        await manager.whenShown(manager.createWindow(kind, id, placement));
+      },
       'window.focus': ({ key }) => { const win = manager.entry(key); if (win && !win.isDestroyed()) { win.show(); win.focus(); } },
       'window.close': ({ key }) => manager.closeWithoutFlush(manager.entry(key)),
       'window.requestClose': ({ key, replaced }) => manager.requestWindowClose(manager.entry(key), { replaced: replaced === true }),

@@ -32,4 +32,13 @@ function displayServer(platform, env) {
   return STRATEGIES.native;
 }
 
-module.exports = { displayServer };
+/**
+ * GTK 테마(PERF-003). 화면은 앱이 직접 그리는데도 데스크톱 테마(CSS)를 켤 때와 색상 모드를 받을 때 두 번 읽어 약 70ms를 쓴다.
+ * 밝고 어두움은 GNOME이 포털로 알려 주므로 GTK 내장 테마로 바꾼다. 포털이 불확실한 데스크톱은 테마로 어두움을 판정하므로 그대로 둔다.
+ */
+function toolkitTheme(platform, env) {
+  if (platform !== 'linux' || env.GTK_THEME) return undefined;
+  return (env.XDG_CURRENT_DESKTOP ?? '').split(':').includes('GNOME') ? 'Adwaita' : undefined;
+}
+
+module.exports = { displayServer, toolkitTheme };

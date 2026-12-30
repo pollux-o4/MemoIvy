@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { displayServer } = require('./display_server.cjs');
+const { displayServer, toolkitTheme } = require('./display_server.cjs');
 
 test('Given macOS와 Windows일 때 When displayServer를 고르면 Then notes는 in-process이고 positions는 true다', () => {
   for (const platform of ['win32', 'darwin']) {
@@ -44,4 +44,11 @@ test('Given X11 세션에 MEMOIVY_PIN_HOST=1일 때 When displayServer를 고르
   const strategy = displayServer('linux', { XDG_SESSION_TYPE: 'x11', DISPLAY: ':0', MEMOIVY_PIN_HOST: '1' });
   assert.equal(strategy.notes, 'host');
   assert.equal(strategy.positions, true);
+});
+
+test('PERF-003 · GTK 테마는 어두움을 포털로 아는 GNOME에서만 고정하고 사용자의 지정을 지킨다', () => {
+  assert.equal(toolkitTheme('linux', { XDG_CURRENT_DESKTOP: 'ubuntu:GNOME' }), 'Adwaita');
+  assert.equal(toolkitTheme('linux', { XDG_CURRENT_DESKTOP: 'ubuntu:GNOME', GTK_THEME: 'Yaru' }), undefined);
+  assert.equal(toolkitTheme('linux', { XDG_CURRENT_DESKTOP: 'XFCE' }), undefined);
+  assert.equal(toolkitTheme('win32', {}), undefined);
 });

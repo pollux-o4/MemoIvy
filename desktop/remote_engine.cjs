@@ -13,7 +13,7 @@ function createRemoteEngine(channel) {
   return {
     async request(op, params) {
       const result = await channel.request('engine.request', { op, params });
-      if (op === 'snapshot') keep(result);
+      keep(result?.snapshot);
       return result;
     },
     flush: () => channel.request('engine.flush'),

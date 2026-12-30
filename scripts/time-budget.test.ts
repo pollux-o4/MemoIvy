@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { runWithBudget } from './lib/time-budget.mjs';
 
@@ -14,4 +17,13 @@ test('경고 시점에 경고를 남기고 제한을 넘기면 묶음째 끝내�
   expect(Date.now() - started).toBeLessThan(3_000);
   expect(warn).toHaveBeenCalledOnce();
   vi.restoreAllMocks();
+});
+
+test.skipIf(process.platform === 'win32')('실패로 끝나도 검사가 만든 임시 파일을 지운다', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'memoivy-budget-'));
+  const report = path.join(dir, 'made');
+  const script = `const fs = require('node:fs'); const made = fs.mkdtempSync(require('node:os').tmpdir() + '/x-'); fs.writeFileSync(${JSON.stringify(report)}, made); process.exit(1);`;
+  await expect(runWithBudget(process.execPath, ['-e', script], { label: 'temp' })).resolves.toBe(1);
+  expect(existsSync(readFileSync(report, 'utf8'))).toBe(false);
+  rmSync(dir, { recursive: true, force: true });
 });

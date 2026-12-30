@@ -1,0 +1,25 @@
+#!/bin/sh
+# 앱을 풀어 둔다(PERF-003·PERF-004, ADR-0016). 설치·갱신 훅이 루트로 한 번 실행한다.
+# snap 안의 실행 파일은 압축돼 있어 메모리에서 밀려날 때마다 다시 풀린다. 시작과 복귀가 몇 초씩 멈추던 원인이다(TRB-002).
+# 어떤 실패도 설치를 막지 않는다. 사본이 없으면 실행기가 snap 원본으로 띄운다.
+store="$SNAP_COMMON/runtime"
+ready="$store/$SNAP_REVISION"
+partial="$store/.partial"
+# 사본은 약 250MB다. 넣고도 이만큼은 남아야 푼다.
+SPARE_MB=1024
+
+# 이전 개정의 사본을 지운다. 실행 중이면(실행기가 잠금을 쥠) 다음 갱신 때 지운다.
+for old in "$store"/*; do
+  [ -d "$old" ] || continue
+  [ -f "$old/memoivy" ] && ! flock --exclusive --nonblock "$old/memoivy" true && continue
+  rm -rf "$old"
+done
+rm -rf "$partial"
+
+needed_mb=$(du -sm "$SNAP/app" | cut -f1)
+free_mb=$(($(stat -f -c '%a * %S / 1048576' "$SNAP_COMMON")))
+if [ ! -e "$ready" ] && [ "$free_mb" -ge $((${needed_mb:-0} + SPARE_MB)) ] && mkdir -p "$store"; then
+  # 완성한 뒤에만 제 이름을 얻는다. 도중에 끊긴 사본은 실행되지 않는다.
+  { cp -a "$SNAP/app" "$partial" && mv "$partial" "$ready"; } || rm -rf "$partial"
+fi
+exit 0

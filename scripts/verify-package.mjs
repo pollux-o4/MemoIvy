@@ -113,10 +113,18 @@ const checks = {
   snap() {
     const snaps = readdirSync(installers).filter((name) => name.endsWith('.snap'));
     if (snaps.length !== 1) fail(`Expected one snap, found ${snaps.length}`);
-    const listing = execFileSync('unsquashfs', ['-ll', path.join(installers, snaps[0])], { encoding: 'utf8', maxBuffer: 64 << 20 });
-    if (!listing.split('\n').some((line) => line.endsWith(SPEC.unixEngine))) fail(`Snap engine missing: ${SPEC.unixEngine}`);
+    const snapPath = path.join(installers, snaps[0]);
+    const header = execFileSync('unsquashfs', ['-s', snapPath], { encoding: 'utf8' });
+    if (!header.split('\n').some((line) => line.trim() === 'Compression lzo')) fail('Snap compression must be lzo', header);
+    const listing = execFileSync('unsquashfs', ['-ll', snapPath], { encoding: 'utf8', maxBuffer: 64 << 20 });
+    const lines = listing.split('\n');
+    if (!lines.some((line) => line.endsWith(SPEC.unixEngine))) fail(`Snap engine missing: ${SPEC.unixEngine}`);
+    const required = ['bin/launch', 'bin/unpack-runtime', 'meta/hooks/install', 'meta/hooks/post-refresh', 'meta/snapshots.yaml'];
+    for (const rel of required) {
+      if (!lines.some((line) => line.endsWith(`/${rel}`) || line.endsWith(` ${rel}`))) fail(`Snap entry missing: ${rel}`);
+    }
     const locales = [];
-    for (const line of listing.split('\n')) {
+    for (const line of lines) {
       const match = line.match(/\/locales\/([^/\s]+\.pak)$/);
       if (match) locales.push(match[1]);
     }

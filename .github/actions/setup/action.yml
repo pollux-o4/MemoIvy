@@ -4,23 +4,48 @@ inputs:
   rust-components:
     description: 추가로 설치할 rustup 구성 요소(공백 구분)
     default: ''
+  rust:
+    description: Rust 도구와 빌드 캐시 준비 여부. 캐시가 있어도 도구 확인에 10초 이상 든다
+    default: 'true'
+  packages:
+    description: 설치할 npm 패키지. all(전부), e2e(e2e 실행용만), none(Node도 준비하지 않음)
+    default: all
   browsers:
     description: 단위·e2e 테스트가 쓰는 Playwright Chromium 헤드리스 셸 설치 여부
     default: 'true'
 runs:
   using: composite
   steps:
-    - uses: jdx/mise-action@v3
+    # 새 Windows 러너 이미지에는 mise-action이 부르는 unzip이 없다. Windows 기본 tar(zip 지원)로 `unzip <파일> -d <폴더>`를 이어 준다.
+    # shortcut: mise-action이 unzip 없이 풀게 되면 제거, mise-action 주 버전을 올릴 때 확인
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $dir = Join-Path $env:RUNNER_TEMP 'unzip'
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        @(
+          '@if not exist "%~3" mkdir "%~3"'
+          '@"%SystemRoot%\System32\tar.exe" -xf "%~1" -C "%~3"'
+        ) | Set-Content -Encoding ascii (Join-Path $dir 'unzip.cmd')
+        $dir | Add-Content $env:GITHUB_PATH
+    - uses: jdx/mise-action@v4
       with:
-        install_args: node rust
-    - uses: Swatinem/rust-cache@v2
+        # 버전을 정하지 않으면 mise가 새로 나올 때마다(거의 매일) 캐시를 버리고 다시 받는다.
+        version: 2026.12.21
+        install_args: ${{ inputs.packages != 'none' && 'node' || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }}
+    - if: inputs.rust == 'true'
+      uses: Swatinem/rust-cache@v2
       with:
         workspaces: engine
     - if: inputs.rust-components != ''
       shell: bash
       run: rustup component add ${{ inputs.rust-components }}
-    - shell: bash
+    - if: inputs.packages == 'all'
+      shell: bash
       run: npm ci
+    - if: inputs.packages == 'e2e'
+      shell: bash
+      run: node scripts/install-e2e.mjs
     - if: inputs.browsers == 'true'
       shell: bash
       run: mise run setup:browsers

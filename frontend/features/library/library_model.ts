@@ -1,10 +1,11 @@
 import type { Note } from '../../shared/engine_contract';
 import { createChildIndex } from '../../shared/hierarchy';
 import { projectPath, titleOf } from '../../shared/model';
+import { t } from '../../shared/i18n';
 
 export function libraryTitle(note: Note): string {
   if (!note.text.split('\n').some((line) => line.trim())) {
-    return note.canvas.project ? '이름 없는 프로젝트' : '빈 메모';
+    return note.canvas.project ? t('project.untitled') : t('note.empty');
   }
   return titleOf(note);
 }

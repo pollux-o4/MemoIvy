@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -18,6 +18,18 @@ try {
   });
   writeFileSync(path.join(payload, 'release-version'), version);
   cpSync(path.join(root, 'snap/snapcraft.yaml'), path.join(staged, 'snap/snapcraft.yaml'));
+  cpSync(path.join(root, 'snap/hooks'), path.join(staged, 'snap/hooks'), { recursive: true });
+  const binDir = path.join(payload, 'bin');
+  mkdirSync(binDir, { recursive: true });
+  for (const name of ['launch', 'unpack-runtime']) {
+    const dest = path.join(binDir, name);
+    cpSync(path.join(root, 'snap/local', name), dest);
+    chmodSync(dest, 0o755);
+  }
+  const snapshotsFile = path.join(payload, 'meta/snapshots.yaml');
+  mkdirSync(path.dirname(snapshotsFile), { recursive: true });
+  // 다시 만들 수 있는 사본을 사용자 백업에서 뺀다.
+  writeFileSync(snapshotsFile, 'exclude:\n  - $SNAP_COMMON/runtime\n');
   const desktopFile = path.join(payload, 'usr/share/applications/io.github.pollux_o4.MemoIvy.desktop');
   const iconPath = 'usr/share/icons/hicolor/512x512/apps/memoivy.png';
   const icon = path.join(payload, iconPath);

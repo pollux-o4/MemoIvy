@@ -1,5 +1,5 @@
 import { Spring } from './physics';
-import type { Camera } from './geometry';
+import { type Camera, cameraOf, type Viewport, viewOf } from './geometry';
 
 /**
  * 카메라 감각 SSoT: 모든 카메라 움직임은 같은 스프링을 쓰고 반응 시간(주기, 초)만 고른다.
@@ -11,9 +11,9 @@ export type CameraFeel = keyof typeof CAMERA_FEEL;
 export class CameraMotion {
   current: Camera;
   private springs: [Spring, Spring, Spring] | null = null;
-  private readonly viewport: [number, number];
+  private readonly viewport: Viewport;
 
-  constructor(viewport: [number, number]) {
+  constructor(viewport: Viewport) {
     this.viewport = viewport;
     this.current = { x: 0, y: 0, zoom: 1 };
   }
@@ -38,13 +38,8 @@ export class CameraMotion {
   tick(elapsed: number): Camera {
     if (!this.springs) return this.current;
     for (const spring of this.springs) spring.advance(elapsed);
-    const [logZoom, centerX, centerY] = this.springs.map((spring) => spring.value);
-    const zoom = Math.exp(logZoom);
-    this.current = {
-      x: centerX - this.viewport[0] / zoom / 2,
-      y: centerY - this.viewport[1] / zoom / 2,
-      zoom,
-    };
+    const [logZoom, x, y] = this.springs.map((spring) => spring.value);
+    this.current = cameraOf({ x, y, zoom: Math.exp(logZoom) }, this.viewport);
     if (this.springs.every((spring) => spring.settled())) this.springs = null;
     return this.current;
   }
@@ -54,12 +49,12 @@ export class CameraMotion {
   /** 진행 중이면 도착 예정 카메라, 아니면 현재 카메라. 연속 입력은 여기서 이어 붙인다(GTK motion_target). */
   get target(): Camera {
     if (!this.springs) return this.current;
-    const zoom = Math.exp(this.springs[0].target);
-    return { x: this.springs[1].target - this.viewport[0] / zoom / 2, y: this.springs[2].target - this.viewport[1] / zoom / 2, zoom };
+    const [logZoom, x, y] = this.springs.map((spring) => spring.target);
+    return cameraOf({ x, y, zoom: Math.exp(logZoom) }, this.viewport);
   }
 }
 
-function cameraValues(camera: Camera, viewport: [number, number]): [number, number, number] {
-  return [camera.zoom === 0 ? -Infinity : Math.log(camera.zoom), camera.x + viewport[0] / camera.zoom / 2, camera.y + viewport[1] / camera.zoom / 2];
+function cameraValues(camera: Camera, viewport: Viewport): [number, number, number] {
+  const { x, y, zoom } = viewOf(camera, viewport);
+  return [Math.log(zoom), x, y];
 }
-

@@ -15,8 +15,9 @@ import { liveMarkdown } from './live_markdown';
 import { linkPreview } from './link_preview/link_preview';
 import { externalLinkUrl, findLinkAt } from './link_preview/link_model';
 import type { ImageHandlers } from './image_tools/widget';
+import { t } from '../../i18n';
 
-export function MarkdownSurface({ value, onChange, raw, assetUrls, onReady, onComposing, onExternal, onViewImage, onStateChange, label = '메모 내용', placeholder, compact = false }: {
+export function MarkdownSurface({ value, onChange, raw, assetUrls, onReady, onComposing, onExternal, onViewImage, onStateChange, label = t('note.content'), placeholder, compact = false }: {
   value: string;
   /** 편집 영역의 접근성 이름. */
   label?: string;

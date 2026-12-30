@@ -45,9 +45,11 @@ function createAppContext({ app, env = process.env, platform = process.platform,
       : path.join(__dirname, '..', 'engine', 'target', 'debug', name);
   }
 
-  function rendererTarget(kind, id) {
+  /** 창 주소. language는 데이터를 받기 전에 정해야 하는 유일한 설정이라 주소에 싣는다(UI-003). */
+  function rendererTarget(kind, id, language) {
     const query = new URLSearchParams({ window: kind });
     if (id) query.set('id', id);
+    if (language) query.set('language', language);
     if (app.isPackaged) return `${pathToFileURL(RENDERER_INDEX).href}?${query}`;
     return `${devUrl}/?${query}`;
   }

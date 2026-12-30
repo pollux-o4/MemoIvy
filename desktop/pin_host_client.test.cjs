@@ -32,11 +32,13 @@ function silentHost() {
   return child;
 }
 
+const READY_TIMEOUT_MS = 10_000;
+
 function harness({ spawn } = {}) {
   const log = []; const lost = []; let spawned = 0; let child;
   const client = createPinHostClient({
     spawnHost: () => { spawned += 1; child = spawn ? spawn(spawned) : fakeHost(log); return child; },
-    readyTimeoutMs: 30,
+    readyTimeoutMs: READY_TIMEOUT_MS,
     handlers: {},
     isDark: () => true,
     onHostLost: (keys) => lost.push(...keys),
@@ -73,10 +75,14 @@ test('Given 메모 창이 없을 때 When 방송·종료 저장을 하면 Then �
 });
 
 // 계약: 시작 확인이 오지 않으면 그 호스트를 종료하고, 다음 고정은 새 호스트로 다시 시도한다.
-test('Given 시작 확인이 오지 않는 호스트일 때 When 시간 초과되면 Then 종료하고 다음 창은 새로 띄운다', async () => {
+test('Given 시작 확인이 오지 않는 호스트일 때 When 시간 초과되면 Then 종료하고 다음 창은 새로 띄운다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const children = [];
   const h = harness({ spawn: (n) => { const c = n === 1 ? silentHost() : fakeHost([]); children.push(c); return c; } });
-  await assert.rejects(h.client.open('note', 'a', 'note:a', {}).shown, { code: 'PIN_HOST_UNAVAILABLE' });
+  const opening = assert.rejects(h.client.open('note', 'a', 'note:a', {}).shown, { code: 'PIN_HOST_UNAVAILABLE' });
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(READY_TIMEOUT_MS);
+  await opening;
   assert.equal(children[0].killed, true);
   await h.client.open('note', 'a', 'note:a', {}).shown;
   assert.equal(h.spawns(), 2);
